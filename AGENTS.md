@@ -4,16 +4,15 @@ Operational guidance for Claude Code and other editing agents in this repository
 
 ## Repository purpose
 
-TaxonMech is a LinkML knowledge base of microbial taxa and strains, seeded
-from kg-microbe's transforms of NCBI Taxonomy, GTDB, LPSN, BacDive, MediaDive,
-GOLD, Madin et al. and BactoTraits, supplemented by primary genome metadata,
-GOLD's public workbook, AllTheBacteria metadata and StrainInfo deposit evidence. One generated YAML
-record lives under
+TaxonMech is a LinkML knowledge base of microbial taxa and strains, seeded from
+kg-microbe's source transforms plus primary genome metadata, GOLD's public
+workbook, AllTheBacteria metadata and StrainInfo deposit evidence (sources:
+[README.md](README.md)). One generated YAML record lives under
 `data/taxa/<domain>/<slug>.yaml` for each taxon in scope. The committed
-inventories in `data/raw/`, `data/atb/` and `data/straininfo/` and the scope in `curation/seed_scope.tsv` are the
-reproducible inputs.
+inventories in `data/raw/`, `data/atb/` and `data/straininfo/` and the scope
+in `curation/seed_scope.tsv` are the reproducible inputs.
 
-The prokaryotic backbone now comes from the complete pinned NCBI primary dump.
+The prokaryotic backbone comes from the complete pinned NCBI primary dump.
 Complete native catalogs in `data/catalog/`, `data/bacdive/`, `data/bvbrc/`,
 `data/gold/`, `data/seqcode/` and `data/straininfo/` retain entries without an
 NCBI mapping. Read [docs/SOURCE_COVERAGE.md](docs/SOURCE_COVERAGE.md) before a
@@ -29,56 +28,18 @@ and typed GTDB, BV-BRC / PATRIC, IMG and AllTheBacteria links in
 `genome_records`, including multiple links per strain. Keep sample, project and GOLD organism references
 separate from genome identifiers and genome counts.
 
-GOLD genome links must follow primary organism, sequencing-project and
-analysis-project identifiers. Preserve that chain and the culture-deposit
-match; analyses that refer to conflicting or unknown organisms do not supply
-strain-genome links. GOLD's `Go`, `Gp` and `Ga` IDs are related records,
-not genome identifiers.
-
-AllTheBacteria uses local snapshot identifiers `atb.assembly:202505.SAM…`.
-Join its whole sample accession to existing BIOSAMPLE evidence, preserving
-that evidence in `atb_evidence.sample_links`. Genome crosslinks additionally
-require the same explicit source chain; do not take a Cartesian product of
-all genomes and samples attached to a strain. Shared BioSample does not mean
-same assembly or sequence. Retain source filters, run IDs, SeqKit sums and
-provided download URLs; SeqKit sum is not MD5 and AWS URLs are mutable.
-The full catalog retains all statuses, but strain/genome links require an
-available FASTA without NO_RUNS, RUN_REMOVED, RMMS, META_FAIL or RUN_CHANGE.
-Non-HQ assemblies and available FASTAs lacking an ENA analysis remain eligible.
-ATB data is published on the taxon record that classifies the strain, not on a
-per-source browser page; the site has none. Upstream metadata retain
-CC-BY-4.0 attribution, which `sources.html` publishes from each source's own
-committed `MANIFEST.yaml`.
-See [docs/ALLTHEBACTERIA.md](docs/ALLTHEBACTERIA.md).
-
-StrainInfo is a separate source overlay in `data/straininfo/`. SI-ID is a
-source strain record, SI-DP a deposit, and the DOI a version of the strain
-record. Match only the record's own eligible deposit through the pinned CAFI
-authority and full accession template. Every sequence must explicitly name
-that same SI-DP; source grouping, names and BacDive cross-references cannot
-transfer links. Preserve unversioned NCBI accessions without appending `.1`.
-Keep strain/deposit IDs and gene, rRNA operon and patent accessions in typed
-`related_records`, outside genome counts. The record and the query label other
-resources as existing TaxonMech strain associations, preserving their source
-evidence without attributing them to StrainInfo. Read [docs/STRAININFO.md](docs/STRAININFO.md).
-
 Keep strain identity, taxon classification and genome-record identity distinct;
 shared taxonomy, a matching strain name or co-occurrence on a BacDive record
 does not establish genome equivalence. Preserve source provenance, supplied
-accession versions and each database's identifier syntax. For GTDB metadata,
-match whole culture-deposit tokens from `ncbi_strain_identifiers` to existing
-deposit IDs only when their authority is in the pinned CAFI collection
-registry and the complete accession matches that authority's
-`regex_id.full` template. Prefix recognition alone is insufficient. Existing
-`culture_collection_ids` can contain bare aliases and do not establish a
-valid collection accession by themselves. Preserve the matched ID,
-verbatim source identifiers and source field. Normalize only recognized
-authority-prefix case and its initial separator; preserve suffix case,
-punctuation and leading zeros. Do not rewrite collection aliases to another
-prefix or join unknown authorities, unsupported accession formats, species,
-taxa, bare strain names or substrings. Retain excluded source values without
-using them as genome-join keys. See
-[docs/STRAIN_GENOMES.md](docs/STRAIN_GENOMES.md).
+accession versions and each database's identifier syntax.
+
+Source-specific linking rules (GOLD's organism/project/analysis chain,
+AllTheBacteria sample joins and status filters, StrainInfo deposit matching,
+culture-deposit matching for GTDB, GOLD and other cross-source joins) are in
+[docs/agents/source-refresh-and-linking.md](docs/agents/source-refresh-and-linking.md).
+Read it before changing, curating or reviewing strain or genome links, genome
+counts, or how those sources appear on the site (record pages, `sources.html`
+attribution).
 
 Read these before changing domain behavior:
 
@@ -123,25 +84,8 @@ just validate-products # id<->label gate via OAK, for curator-added graph nodes
 tests, history records, closed-schema validation, corpus reproduction,
 generated-site drift, publication size budget, corpus report. CI runs the same script.
 
-For an upstream refresh:
-
-```bash
-just extract-inventory-dry
-just extract-inventory
-just atb-fetch         # fetch pinned metadata if not already cached
-just atb-index --apply # rebuild ATB evidence against the refreshed inventories
-just straininfo-index --apply # requires a source snapshot pinned to current deposits
-just seed
-just seed-canary NCBITaxon:562
-just seed-apply --force
-just seed-apply --force --prune  # only when files that left the scope should be removed
-```
-
-Extraction requires the configured kg-microbe checkout and GOLD's public
-workbook at `data/source_snapshots/goldData.xlsx`, or a `GOLD_WORKBOOK` /
-`--gold-workbook` override. The workbook is an external source snapshot;
-committed inventories suffice for seeding and QC. See
-[docs/STRAIN_GENOMES.md](docs/STRAIN_GENOMES.md) for source provenance.
+For an upstream refresh, follow the command sequence and extraction inputs in
+[docs/agents/source-refresh-and-linking.md](docs/agents/source-refresh-and-linking.md).
 
 ## Scope rule: species and strains only
 
@@ -183,14 +127,30 @@ emission contract enforced by `tests/test_write_validated.py`.
 `just render`, and commit the regenerated pages. `pages/` is published and
 checked byte-for-byte.
 
-**Do not edit any claw-governed vendored file here** —
-`src/taxonmech/schema/mech_shared.yaml`, `src/taxonmech/schema/history.yaml`,
-`scripts/check_vendored_sync.{py,sh}`, `scripts/validate_id_label_correspondence.py`,
-`scripts/chem_formula.py`, `scripts/deep_research_contract.py`,
-`prompts/backlog-loop-goal.md` and the five vendored `tests/test_*` contract
-files. They are vendored byte-identically from culturebotai-claw at the commit
-pinned in `scripts/.vendored_canon_ref`. Fix upstream in claw, then re-sync
-and bump the pin.
+**Do not edit any claw-governed vendored file here.** The governed files are
+every artifact that claw's `src/kg_microbe_governance/vendored_artifacts.json`,
+at the commit pinned in `scripts/.vendored_canon_ref`, lists for `taxonmech`
+(`{package_path}` is `src/taxonmech`). The set grows, so it is not copied
+here; print it with:
+
+```bash
+ref="$(cat "$(git rev-parse --show-toplevel)/scripts/.vendored_canon_ref")" &&
+  gh api "repos/CultureBotAI/culturebotai-claw/contents/src/kg_microbe_governance/vendored_artifacts.json?ref=$ref" \
+    -H "Accept: application/vnd.github.raw+json" \
+    --jq '.artifacts[] | select(.consumers == "all" or any(.consumers[]?; . == "taxonmech")) | .target'
+```
+
+Without network access, assume the set includes at least: the shared schemas
+`src/taxonmech/schema/mech_shared.yaml` and `history.yaml`; the record-review
+contract (`schema/record_review.yaml`, `scripts/record_review.py`,
+`docs/record-reviews.md`); `scripts/check_vendored_sync.{py,sh}`; the merge
+workflows and scripts (`pr-shepherd.yml`, `merge-queue-admission.yaml`,
+`verify-merge-integrity.yaml`, `scripts/auto_merge_ready_prs.py`,
+`scripts/verify_merge_integrity.py`); and the vendored `tests/test_*` contract
+files.
+
+They are vendored byte-identically from culturebotai-claw and checked by
+`just vendored-check`. Fix upstream in claw, then re-sync and bump the pin.
 
 ## Safe corpus workflow
 
@@ -221,6 +181,5 @@ issues. Do not merge without explicit approval. Delete branches after merge.
   so both Claude Code and `.agents/skills`-aware agents (Antigravity, Codex)
   discover the same canonical skill definitions (including
   `review-open-issues`).
-
 - Before running record or category reviews, read
   [docs/record-reviews.md](docs/record-reviews.md).
