@@ -35,10 +35,11 @@ accession versions and each database's identifier syntax.
 
 Source-specific linking rules (GOLD's organism/project/analysis chain,
 AllTheBacteria sample joins and status filters, StrainInfo deposit matching,
-GTDB culture-deposit matching) are in
+culture-deposit matching for GTDB, GOLD and other cross-source joins) are in
 [docs/agents/source-refresh-and-linking.md](docs/agents/source-refresh-and-linking.md).
-Read it before changing, curating or reviewing strain or genome links from
-those sources.
+Read it before changing, curating or reviewing strain or genome links, genome
+counts, or how those sources appear on the site (record pages, `sources.html`
+attribution).
 
 Read these before changing domain behavior:
 
@@ -46,12 +47,16 @@ Read these before changing domain behavior:
 - [docs/HARMONIZATION.md](docs/HARMONIZATION.md) — identity, mapping and seeding design.
 - [docs/CURATION.md](docs/CURATION.md) — what a record is and the evidence rules.
 - [docs/SCHEMA.md](docs/SCHEMA.md) — field guide.
-- Skills in `.claude/skills/`: `add-record` (`add-yaml-record`) — propose,
-  review, scope, and seed new microbial taxon records; `curate-yaml-record` —
-  audit one taxon record, generated YAML remains read-only;
-  `review-yaml-category` — audit a coherent taxon category or cohort without
-  editing records, including member selection and lump/split boundaries;
-  `review-open-issues` — read-only, evidence-backed sweep of the open issue queue.
+- [.claude/skills/add-record/SKILL.md](.claude/skills/add-record/SKILL.md)
+  ([.claude/skills/add-yaml-record/SKILL.md](.claude/skills/add-yaml-record/SKILL.md))
+  — propose, review, scope, and seed new microbial taxon records.
+- [.claude/skills/curate-yaml-record/SKILL.md](.claude/skills/curate-yaml-record/SKILL.md)
+  — audit one taxon record; generated YAML remains read-only.
+- [.claude/skills/review-yaml-category/SKILL.md](.claude/skills/review-yaml-category/SKILL.md)
+  — audit a coherent taxon category or cohort without editing records,
+  including member selection and lump/split boundaries.
+- [.claude/skills/review-open-issues/SKILL.md](.claude/skills/review-open-issues/SKILL.md)
+  — read-only, evidence-backed sweep of the open issue queue.
 
 Sibling repositories use the same conventions: TraitMech, HabitatMech,
 CultureMech, MediaIngredientMech, CommunityMech, CellStructureMech,
@@ -134,6 +139,15 @@ ref="$(cat "$(git rev-parse --show-toplevel)/scripts/.vendored_canon_ref")" &&
     -H "Accept: application/vnd.github.raw+json" \
     --jq '.artifacts[] | select(.consumers == "all" or any(.consumers[]?; . == "taxonmech")) | .target'
 ```
+
+Without network access, assume the set includes at least: the shared schemas
+`src/taxonmech/schema/mech_shared.yaml` and `history.yaml`; the record-review
+contract (`schema/record_review.yaml`, `scripts/record_review.py`,
+`docs/record-reviews.md`); `scripts/check_vendored_sync.{py,sh}`; the merge
+workflows and scripts (`pr-shepherd.yml`, `merge-queue-admission.yaml`,
+`verify-merge-integrity.yaml`, `scripts/auto_merge_ready_prs.py`,
+`scripts/verify_merge_integrity.py`); and the vendored `tests/test_*` contract
+files.
 
 They are vendored byte-identically from culturebotai-claw and checked by
 `just vendored-check`. Fix upstream in claw, then re-sync and bump the pin.

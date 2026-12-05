@@ -67,7 +67,7 @@ Keep strain/deposit IDs and gene, rRNA operon and patent accessions in typed
 resources as existing TaxonMech strain associations, preserving their source
 evidence without attributing them to StrainInfo. Read [docs/STRAININFO.md](../STRAININFO.md).
 
-## GTDB culture-deposit matching
+## Culture-deposit matching (GTDB, GOLD and other cross-source joins)
 
 For GTDB metadata, match whole culture-deposit tokens from
 `ncbi_strain_identifiers` to existing
