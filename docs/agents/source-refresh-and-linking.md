@@ -2,8 +2,10 @@
 
 Agent guidance moved verbatim from `AGENTS.md` (`CLAUDE.md`) to keep that file
 under 200 lines; only this introduction and the headings were added, and links
-were rewritten for this directory. Read it before an upstream refresh and before changing, curating or
-reviewing strain or genome links from GOLD, AllTheBacteria, StrainInfo or GTDB.
+were rewritten for this directory. Read it before an upstream refresh and before
+changing, curating or reviewing strain or genome links (GOLD, AllTheBacteria,
+StrainInfo, GTDB), genome counts, or how those sources appear on the site (record
+pages, `sources.html` attribution).
 Read [../SOURCE_COVERAGE.md](../SOURCE_COVERAGE.md) before a refresh.
 
 ## Upstream refresh
