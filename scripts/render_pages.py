@@ -28,8 +28,9 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
 import yaml
-from corpus import REPO_ROOT, TAXA_DIR, load_records
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+
+from taxonmech.corpus import REPO_ROOT, TAXA_DIR, load_records
 
 if __package__:
     from .mechanism_graph import published_graph
@@ -175,7 +176,7 @@ def _tsv(path: Path) -> list[dict]:
         return list(csv.DictReader(handle, delimiter="\t"))
 
 
-def render(out_dir: Path) -> None:
+def template_environment() -> Environment:
     env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=select_autoescape(["html"]),
                       trim_blocks=True, lstrip_blocks=True)
     env.filters["published_graph"] = published_graph
@@ -184,7 +185,11 @@ def render(out_dir: Path) -> None:
     env.filters["deposit_label"] = deposit_label
     env.globals["script_version"] = hashlib.sha256(b"".join(
         path.read_bytes() for path in sorted(TEMPLATES_DIR.glob("*.js")))).hexdigest()[:16]
+    return env
 
+
+def render(out_dir: Path) -> None:
+    env = template_environment()
     records = load_records()
     by_domain: dict[str, list[dict]] = defaultdict(list)
     index = []
