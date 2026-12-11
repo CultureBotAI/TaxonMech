@@ -11,15 +11,56 @@ import json
 import subprocess
 from collections import defaultdict
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 
 import yaml
-from mechanism_graph import published_graph
-from render_pages import PAGES_DIR
+
+from taxonmech.mechanism_graph import graph_svg, published_graph
+
+if __package__:
+    from ..render_pages import PAGES_DIR
+    from .refresh_record_diagrams import graph_table_offset
+else:
+    from refresh_record_diagrams import graph_table_offset
+    from render_pages import PAGES_DIR
 
 
-def check_browser(records, executable):
-    from playwright.sync_api import sync_playwright
+def reviewed_graphs(record):
+    approved = []
+    for instance, graph in enumerate(record['causal_graphs'], 1):
+        figure = str(published_graph(graph, record['identifier'], instance))
+        if figure:
+            approved.append((graph, figure))
+    if not approved:
+        raise ValueError(f"{record['identifier']}: no reviewed graph matches this release input")
+    return approved
+
+
+def check_browser(records, executable, site_url=None):
+    from playwright.sync_api import expect, sync_playwright
+
+    def check_scale(figure, title, identifier):
+        region = figure.get_by_role("region", name=f"{title} — scrollable diagram")
+        if not region.evaluate("e => e.getBoundingClientRect().right <= innerWidth + 1"):
+            raise ValueError(f"{identifier}: graph region extends beyond the viewport")
+        svg = region.locator('svg')
+        fitted = svg.evaluate('e => e.getBoundingClientRect().width')
+        intrinsic = int(svg.get_attribute('width'))
+        available = region.evaluate('e => e.clientWidth')
+        if abs(fitted - min(intrinsic, available)) > 1:
+            raise ValueError(f"{identifier}: fitted diagram exceeds its native width or region")
+        checkbox = figure.get_by_role("checkbox")
+        checkbox.focus()
+        checkbox.press("Space")
+        expect(checkbox).to_be_checked()
+        expanded = svg.evaluate('e => e.getBoundingClientRect().width')
+        if abs(expanded - intrinsic) > 1:
+            raise ValueError(f"{identifier}: full-size SVG does not reach its native width")
+        if intrinsic > available + 1:
+            if expanded <= fitted + 1:
+                raise ValueError(f"{identifier}: full-size control did not enlarge the SVG")
+            if not region.evaluate('e => { e.scrollLeft = 20; return e.scrollLeft > 0 }'):
+                raise ValueError(f"{identifier}: oversized SVG cannot scroll horizontally")
 
     def serve_tree(route):
         url = urlsplit(route.request.url)
@@ -34,28 +75,54 @@ def check_browser(records, executable):
         browser = playwright.chromium.launch(executable_path=executable)
         for width in (390, 1280):
             context = browser.new_context(viewport={"width": width, "height": 850})
-            context.route("**/*", serve_tree)
+            if not site_url:
+                context.route("**/*", serve_tree)
             page = context.new_page()
             for record in records:
                 identifier = record["identifier"]
-                page.goto(f"http://taxonmech.test/pages/taxon.html?id={identifier}")
+                viewer = urljoin(site_url or "http://taxonmech.test/pages/", "taxon.html")
+                page.goto(f"{viewer}?id={identifier}")
                 figures = page.locator("figure.mechanism-diagram")
-                figures.first.wait_for()
-                assert figures.count() == len(record["causal_graphs"])
-                for figure, graph in zip(figures.all(), record["causal_graphs"], strict=True):
+                approved = reviewed_graphs(record)
+                expect(figures).to_have_count(len(approved), timeout=40000)
+                for figure, (graph, _) in zip(figures.all(), approved, strict=True):
                     expected = [[e["subject"], e["object"]] for e in graph["edges"]]
-                    assert figure.locator("g.graph-edge").evaluate_all(
+                    actual = figure.locator("g.graph-edge").evaluate_all(
                         "edges => edges.map(e => [e.dataset.subject, e.dataset.object])"
-                    ) == expected
-                    region = figure.get_by_role("region")
-                    assert region.evaluate("e => e.getBoundingClientRect().right <= innerWidth + 1")
-                    checkbox = figure.get_by_role("checkbox")
-                    checkbox.focus()
-                    page.keyboard.press("Space")
-                    assert checkbox.is_checked()
-                    assert region.evaluate("e => e.scrollWidth >= e.clientWidth")
+                    )
+                    if actual != expected:
+                        raise ValueError(f"{identifier}: directed endpoints differ from the native graph")
+                    overflowing = figure.locator('g.graph-node').evaluate_all('''nodes => nodes.some(node => {
+                        const box = node.querySelector('rect').getBBox();
+                        return [...node.querySelectorAll('text')].some(text => {
+                            const b = text.getBBox();
+                            return b.x < box.x || b.x + b.width > box.x + box.width ||
+                                   b.y < box.y || b.y + b.height > box.y + box.height;
+                        });
+                    })''')
+                    if overflowing:
+                        raise ValueError(f"{identifier}: a node label overflows its box")
+                    summary = figure.locator("details.graph-node-details summary")
+                    summary.focus()
+                    page.keyboard.press("Enter")
+                    details = figure.locator("details[open] li")
+                    expect(details).to_have_count(len(graph["nodes"]))
+                    for item, node in zip(details.all(), graph["nodes"], strict=True):
+                        expect(item).to_be_visible()
+                        expect(item).to_contain_text(node.get("grounding") or node["node_id"])
+                    title = graph.get('title') or graph.get('graph_id') or 'Mechanism graph'
+                    check_scale(figure, title, identifier)
+            page.set_content(str(graph_svg({'title': 'Small graph', 'nodes': [{'node_id': 'only'}]})))
+            check_scale(page.locator('figure'), 'Small graph', 'single-node fixture')
             context.close()
         browser.close()
+
+
+def remove_verified_figure(html, figure, graph_id, identifier):
+    _, table = graph_table_offset(html, graph_id)
+    if not figure or html.count(figure) != 1 or not html[:table].endswith(figure):
+        raise ValueError(f"{identifier}: expected the reviewed figure immediately before its evidence table")
+    return html[:table - len(figure)] + html[table:]
 
 
 def check_bucket(base, path, records):
@@ -67,20 +134,22 @@ def check_bucket(base, path, records):
     result = json.loads(gzip.decompress(path.read_bytes()))
     for record in records:
         item = result[record["identifier"]]
-        for instance, graph in enumerate(record["causal_graphs"], 1):
-            figure = str(published_graph(graph, record["identifier"], instance))
-            assert figure and item["html"].count(figure) == 1
-            item["html"] = item["html"].replace(figure, "", 1)
-        print(record["identifier"], "verified")
-    assert result == original, f"non-diagram content differs in {path.name}"
+        for graph, figure in reviewed_graphs(record):
+            item["html"] = remove_verified_figure(
+                item["html"], figure, graph["graph_id"], record["identifier"])
+    if result != original:
+        raise ValueError(f"non-diagram content differs in {path.name}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", required=True)
     parser.add_argument("--browser", type=Path)
+    parser.add_argument("--site-url", help="Published Pages directory ending in /, to check with --browser")
     parser.add_argument("records", nargs="+", type=Path)
     args = parser.parse_args()
+    if args.site_url and not args.browser:
+        parser.error("--site-url requires --browser")
     records = []
     groups = defaultdict(list)
     for path in args.records:
@@ -92,7 +161,9 @@ def main():
     for bucket, group in groups.items():
         check_bucket(args.base, PAGES_DIR / "taxon-details" / f"{bucket:04}.json.gz", group)
     if args.browser:
-        check_browser(records, args.browser)
+        check_browser(records, args.browser, args.site_url)
+    for record in records:
+        print(record["identifier"], "verified")
 
 
 if __name__ == "__main__":

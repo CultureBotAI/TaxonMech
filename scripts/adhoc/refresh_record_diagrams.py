@@ -9,14 +9,31 @@ import argparse
 import gzip
 import json
 from collections import defaultdict
-from html import escape
 from pathlib import Path
 
 import yaml
-from mechanism_graph import graph_digest, published_graph
-from render_pages import PAGES_DIR, gzip_bytes
+from markupsafe import escape
+
+from taxonmech.mechanism_graph import graph_digest, published_graph
+
+if __package__:
+    from ..render_pages import PAGES_DIR, gzip_bytes
+else:
+    from render_pages import PAGES_DIR, gzip_bytes
 
 TABLE = "<table><thead><tr><th>Subject</th><th>Predicate</th><th>Object</th><th>Evidence</th>"
+
+
+def graph_table_offset(fragment, graph_id):
+    anchor = f'<h3 id="causal_graphs-{escape(graph_id)}">'
+    if fragment.count(anchor) != 1:
+        raise ValueError(f"{graph_id}: expected one graph section")
+    start = fragment.index(anchor)
+    table = fragment.index(TABLE, start)
+    section = fragment[start:table]
+    if section.count("<h3") != 1 or "<h2" in section:
+        raise ValueError(f"{graph_id}: edge table is outside its graph section")
+    return start, table
 
 
 def refresh(shard_path, records, apply):
@@ -27,21 +44,19 @@ def refresh(shard_path, records, apply):
         fragment = shard[identifier]["html"]
         for instance, graph in enumerate(record["causal_graphs"], 1):
             figure = str(published_graph(graph, identifier, instance))
-            if not figure:
-                raise ValueError(f"{identifier} / {graph['graph_id']} has no matching reviewed figure")
-            anchor = f'<h3 id="causal_graphs-{escape(graph["graph_id"], quote=True)}">'
-            if fragment.count(anchor) != 1:
-                raise ValueError(f"{identifier}: expected one graph section")
-            section_start = fragment.index(anchor)
-            table_start = fragment.index(TABLE, section_start)
+            section_start, table_start = graph_table_offset(fragment, graph["graph_id"])
             before_table = fragment[section_start:table_start]
-            if before_table.count("<h3") != 1 or "<h2" in before_table:
-                raise ValueError(f"{identifier}: edge table is outside its graph section")
-            if before_table.endswith(figure):
+            previous = before_table.find('<figure')
+            current = '' if previous < 0 else before_table[previous:]
+            if current and (not current.startswith('<figure class="mechanism-diagram"')
+                            or current.count('<figure') != 1 or current.count('</figure>') != 1
+                            or not current.endswith('</figure>\n')):
+                raise ValueError(f"{identifier}: unexpected markup before edge table")
+            if current == figure:
                 continue
-            if not apply or '<figure' in before_table:
+            if not apply:
                 raise ValueError(f"{identifier}: stored figure differs from the production renderer")
-            fragment = fragment[:table_start] + figure + fragment[table_start:]
+            fragment = fragment[:table_start - len(current)] + figure + fragment[table_start:]
             changed = True
         shard[identifier]["html"] = fragment
     if changed:

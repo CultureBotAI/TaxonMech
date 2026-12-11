@@ -31,11 +31,7 @@ import yaml
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from taxonmech.corpus import REPO_ROOT, TAXA_DIR, load_records
-
-if __package__:
-    from .mechanism_graph import published_graph
-else:
-    from mechanism_graph import published_graph
+from taxonmech.mechanism_graph import published_graph
 
 TEMPLATES_DIR = REPO_ROOT / "src" / "taxonmech" / "templates"
 PAGES_DIR = REPO_ROOT / "pages"
