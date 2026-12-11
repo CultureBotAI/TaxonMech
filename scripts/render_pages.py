@@ -28,8 +28,10 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
 import yaml
-from corpus import REPO_ROOT, TAXA_DIR, load_records
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+
+from taxonmech.corpus import REPO_ROOT, TAXA_DIR, load_records
+from taxonmech.mechanism_graph import published_graph
 
 TEMPLATES_DIR = REPO_ROOT / "src" / "taxonmech" / "templates"
 PAGES_DIR = REPO_ROOT / "pages"
@@ -170,15 +172,20 @@ def _tsv(path: Path) -> list[dict]:
         return list(csv.DictReader(handle, delimiter="\t"))
 
 
-def render(out_dir: Path) -> None:
+def template_environment() -> Environment:
     env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=select_autoescape(["html"]),
                       trim_blocks=True, lstrip_blocks=True)
+    env.filters["published_graph"] = published_graph
     env.filters["curie_url"] = curie_url
     env.filters["external_url"] = external_url
     env.filters["deposit_label"] = deposit_label
     env.globals["script_version"] = hashlib.sha256(b"".join(
         path.read_bytes() for path in sorted(TEMPLATES_DIR.glob("*.js")))).hexdigest()[:16]
+    return env
 
+
+def render(out_dir: Path) -> None:
+    env = template_environment()
     records = load_records()
     by_domain: dict[str, list[dict]] = defaultdict(list)
     index = []
@@ -325,6 +332,7 @@ def write_search_index(out_dir: Path, index: list[dict]) -> None:
 
 
 def taxon_payload(env: Environment, path: Path, doc: dict) -> dict:
+    env.filters.setdefault("published_graph", published_graph)
     env.filters.setdefault("deposit_label", deposit_label)
     pages = []
     strains = doc.get("strains") or []

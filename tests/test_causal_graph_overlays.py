@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 import yaml
-from jinja2 import Environment, FileSystemLoader, select_autoescape
 from linkml_runtime.utils.schemaview import SchemaView
 
+from scripts.render_pages import template_environment
 from taxonmech.extract import TRAIT_EDGE_FIELDS, extract_taxon_trait_edges
 from taxonmech.seed import (
     CAUSAL_EDGE_KEYS,
@@ -47,7 +47,6 @@ from taxonmech.validation.write_validated import emit_taxon_yaml, write_validate
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_PATH = REPO_ROOT / "src" / "taxonmech" / "schema" / "taxonmech.yaml"
-TEMPLATES_DIR = REPO_ROOT / "src" / "taxonmech" / "templates"
 ID_LABEL_CONF = REPO_ROOT / "conf" / "id_label_targets.yaml"
 
 
@@ -595,14 +594,7 @@ def test_five_exemplar_causal_graph_overlays_roundtrip_and_render(tmp_path):
     validate_causal_graph_events(events)
 
     inventory = _make_minimal_inventory(graphs, events)
-    env = Environment(
-        loader=FileSystemLoader(str(TEMPLATES_DIR)),
-        autoescape=select_autoescape(["html"]),
-    )
-    env.filters["curie_url"] = lambda c, root="": f"https://example.org/{c}"
-    env.filters["external_url"] = lambda v: v
-    env.filters["deposit_label"] = lambda v: str(v).removeprefix("kgmicrobe.strain:")
-    template = env.get_template("taxon-content.html")
+    template = template_environment().get_template("taxon-content.html")
 
     id_label_mod = _load_id_label_validator()
     id_label_cfg = yaml.safe_load(ID_LABEL_CONF.read_text(encoding="utf-8"))
