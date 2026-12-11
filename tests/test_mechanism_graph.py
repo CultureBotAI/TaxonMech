@@ -196,6 +196,19 @@ def test_release_check_ties_figure_to_its_own_evidence_table():
             remove_verified_figure(displaced, figure, 'one', 'example')
 
 
+def test_served_shard_checks_evidence_independently_of_gzip_encoding(tmp_path):
+    import gzip
+
+    from scripts.adhoc.verify_record_diagram_release import check_served_shard
+
+    evidence = b'{"example":{"html":"<td>observed relationship</td>"}}\n'
+    path = tmp_path / '0001.json.gz'
+    path.write_bytes(gzip.compress(evidence, mtime=0))
+    check_served_shard(gzip.compress(evidence, mtime=1), path)
+    with pytest.raises(ValueError, match='served shard differs'):
+        check_served_shard(gzip.compress(evidence.replace(b'observed', b'different')), path)
+
+
 def test_taxon_fragment_embeds_svg_without_requiring_script_execution(monkeypatch):
     from jinja2 import Environment, FileSystemLoader, select_autoescape
 

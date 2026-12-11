@@ -36,6 +36,12 @@ def reviewed_graphs(record):
     return approved
 
 
+def check_served_shard(response_bytes, local_path):
+    expected = local_path.read_bytes()
+    if response_bytes != expected and gzip.decompress(response_bytes) != gzip.decompress(expected):
+        raise ValueError(f"{local_path.name}: the served shard differs from the verified release")
+
+
 def check_browser(records, executable, site_url=None):
     from playwright.sync_api import expect, sync_playwright
 
@@ -81,7 +87,14 @@ def check_browser(records, executable, site_url=None):
             for record in records:
                 identifier = record["identifier"]
                 viewer = urljoin(site_url or "http://taxonmech.test/pages/", "taxon.html")
-                page.goto(f"{viewer}?id={identifier}")
+                bucket = int(identifier.split(':')[1]) // 1000
+                shard = f'taxon-details/{bucket:04}.json.gz'
+                with page.expect_response(urljoin(viewer, shard), timeout=40000) as received:
+                    page.goto(f"{viewer}?id={identifier}")
+                response = received.value
+                if not response.ok:
+                    raise ValueError(f"{identifier}: shard request returned HTTP {response.status}")
+                check_served_shard(response.body(), PAGES_DIR / shard)
                 figures = page.locator("figure.mechanism-diagram")
                 approved = reviewed_graphs(record)
                 expect(figures).to_have_count(len(approved), timeout=40000)
