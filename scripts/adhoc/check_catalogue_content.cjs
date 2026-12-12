@@ -57,6 +57,21 @@ async function run() {
                        Array.from(expected[i].content, code => states[code]));
     }
     const bookmark = page.url();
+    const rank = marker.rank || "NO_RANK";
+    await page.locator("#taxon-rank-filter").selectOption(rank);
+    const ranked = expected.filter(row => (row.rank || "NO_RANK") === rank);
+    const mixedBookmark = new URL(page.url());
+    assert.equal(mixedBookmark.searchParams.get("rank"), rank);
+    mixedBookmark.searchParams.set("campaign", "review");
+    await page.goto(mixedBookmark.href);
+    await ready();
+    assert.equal(await page.locator("#taxon-rank-filter").inputValue(), rank);
+    assert.match(await page.locator("#taxon-status").innerText(), new RegExp("^" + ranked.length + " of "));
+    assert.equal(new URL(page.url()).searchParams.get("campaign"), "review");
+    await page.locator("#taxon-reset").click();
+    assert.equal(new URL(page.url()).search, "?campaign=review");
+    await page.goto(bookmark);
+    await ready();
     await page.locator("#taxon-results tbody a").first().click();
     await page.getByRole("heading", {name: expected[0].label, exact: true}).waitFor();
     await page.goBack();

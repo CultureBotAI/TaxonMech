@@ -11,6 +11,11 @@
   const sourceFilter = document.getElementById("taxon-source-filter");
   const typeFilter = document.getElementById("taxon-type-filter");
   const statusFilter = document.getElementById("taxon-status-filter");
+  const nativeFilters = [
+    [domainFilter, "domain", browser.dataset.domain || ""],
+    [rankFilter, "rank", ""], [sourceFilter, "source", ""],
+    [typeFilter, "type", browser.dataset.typed === "true" ? "typed" : ""], [statusFilter, "status", ""],
+  ];
   const sortSelect = document.getElementById("taxon-sort");
   const resetBtn = document.getElementById("taxon-reset");
   const tbody = document.querySelector("#taxon-results tbody");
@@ -45,6 +50,10 @@
     const sortVal = sortSelect ? (sortSelect.value || "") : "";
     if (sortVal) params.set("sort", sortVal);
     else params.delete("sort");
+    for (const [control, key, defaultValue] of nativeFilters) {
+      if (control?.value && control.value !== defaultValue) params.set(key, control.value);
+      else params.delete(key);
+    }
     for (const control of controls) {
       if (control.value) params.set(control.name, control.value);
       else params.delete(control.name);
@@ -119,6 +128,12 @@
     if (initialQ && !query.value) query.value = initialQ;
     const initialSort = params.get("sort") || "";
     if (initialSort && sortSelect && !sortSelect.value) sortSelect.value = initialSort;
+    for (const [control, key] of nativeFilters) {
+      const saved = params.get(key);
+      if (saved && control && Array.from(control.options).some(option => option.value === saved)) {
+        control.value = saved;
+      }
+    }
     const zeroLabels = {unassessed: "Not assessed (0)", inapplicable: "Inapplicable (0)"};
     for (const control of controls) {
       const value = params.get(control.name);
@@ -144,7 +159,7 @@
     document.getElementById("taxon-dynamic-pages").hidden = false;
     if (content) document.getElementById("taxon-content-controls").hidden = false;
     query.addEventListener("input", search);
-    for (const control of [domainFilter, rankFilter, sourceFilter, typeFilter, statusFilter, sortSelect, ...controls]) {
+    for (const control of [...nativeFilters.map(([select]) => select), sortSelect, ...controls]) {
       if (control && typeof control.addEventListener === "function") {
         control.addEventListener("change", search);
       }
@@ -152,11 +167,9 @@
     if (resetBtn && typeof resetBtn.addEventListener === "function") {
       resetBtn.addEventListener("click", () => {
         query.value = "";
-        if (domainFilter) domainFilter.value = browser.dataset.domain || "";
-        if (rankFilter) rankFilter.value = "";
-        if (sourceFilter) sourceFilter.value = "";
-        if (typeFilter) typeFilter.value = browser.dataset.typed === "true" ? "typed" : "";
-        if (statusFilter) statusFilter.value = "";
+        for (const [control, , defaultValue] of nativeFilters) {
+          if (control) control.value = defaultValue;
+        }
         if (sortSelect) sortSelect.value = "";
         for (const control of controls) control.value = "";
         search();
@@ -167,7 +180,8 @@
     });
     previous.addEventListener("click", () => { page--; render(); });
     next.addEventListener("click", () => { page++; render(); });
-    if (query.value || (sortSelect && sortSelect.value) || controls.some(control => control.value)) search();
+    const hasNativeFilter = nativeFilters.some(([field, , initial]) => field?.value && field.value !== initial);
+    if (query.value || (sortSelect && sortSelect.value) || hasNativeFilter || controls.some(control => control.value)) search();
     else render();
   }).catch(() => {
     status.append(" Search is unavailable; use the page links to browse all records.");
