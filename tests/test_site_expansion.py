@@ -20,14 +20,40 @@ ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = ROOT / "src/taxonmech/templates"
 
 
+def test_published_content_component_matches_its_release():
+    from taxonmech.claw_facets.facets import verify
+
+    vendor = TEMPLATES.parent / "claw_facets"
+    assert re.fullmatch(r"[a-f0-9]{40}", verify(vendor))
+    for asset in ["record-facets.js", "record-facets.css"]:
+        assert (vendor / asset).read_bytes() == (ROOT / "pages" / asset).read_bytes()
+
+
+def test_tampered_component_cannot_overwrite_published_catalogue(tmp_path, monkeypatch):
+    from scripts import render_pages
+
+    existing = tmp_path / "pages"
+    existing.mkdir()
+    previous = existing / "index.html"
+    previous.write_text("previous site")
+    vendor = shutil.copytree(render_pages.CONTENT_RELEASE, tmp_path / "vendor")
+    (vendor / "record-facets.css").write_text("altered")
+    monkeypatch.setattr(render_pages, "CONTENT_RELEASE", vendor)
+    with pytest.raises(ValueError, match="differ from the pinned release"):
+        render_pages.render(existing)
+    assert list(existing.iterdir()) == [previous]
+    assert previous.read_text() == "previous site"
+
+
 def test_static_pagination_reaches_every_record(monkeypatch, tmp_path):
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
-    from scripts.render_pages import write_browse_pages
+    from scripts.render_pages import template_environment, write_browse_pages
 
-    env = Environment(loader=FileSystemLoader(str(TEMPLATES)), autoescape=select_autoescape(["html"]))
+    env = template_environment()
     records = [{"identifier": f"NCBITaxon:{i}", "label": f"Taxon <{i}>", "rank": "SPECIES",
                 "domain": "BACTERIA", "sources": ["NCBITAXON"], "strain_count": 0,
-                "genomes": 0, "status": "SEEDED", "page": f"taxa/bacteria/taxon_{i}.html"}
+                "genomes": 0, "status": "SEEDED", "content": "+--" if i == 450 else "---",
+                "page": f"taxa/bacteria/taxon_{i}.html"}
                for i in range(451)]
     write_browse_pages(env, tmp_path, "domain/bacteria", records, root="../", domain="BACTERIA")
     found = []
@@ -35,6 +61,10 @@ def test_static_pagination_reaches_every_record(monkeypatch, tmp_path):
         text = (tmp_path / "domain" / name).read_text()
         ids = re.findall(r"<code>(NCBITaxon:\d+)</code>", text)
         assert len(ids) == count
+        assert text.count('class="mech-content-strip" role="img"') == count
+        assert 'value="present">Recorded (1)' in text
+        for label_id in set(re.findall(r'aria-labelledby="(rc[0-9]+)"', text)):
+            assert text.count(f'id="{label_id}"') == 1
         assert "Taxon <" not in text
         found.extend(ids)
         for link in re.findall(r'href="(../domain/[^"]+)"', text):

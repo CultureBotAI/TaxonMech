@@ -31,6 +31,7 @@ def audited_site(repo_root, tmp_path, monkeypatch):
     child = {
         "identifier": "NCBITaxon:9999", "label": "Fixture strain", "rank": "STRAIN",
         "taxon_domain": "ARCHAEA", "mapping_status": "SEEDED", "parent_taxon": "NCBITaxon:2173",
+        "synonyms": [{"synonym_text": "Fixture alternate name", "source": "NCBITAXON"}],
         "lineage": [
             {"taxon_id": "NCBITaxon:2157", "taxon_label": "Archaea", "rank": "SUPERKINGDOM"},
             {"taxon_id": "NCBITaxon:2173", "taxon_label": parent["label"], "rank": "SPECIES"},
@@ -59,6 +60,26 @@ def test_pooled_mappings_are_not_taxon_genome_totals(audited_site):
     detail = rendered_taxon(output, "NCBITaxon:2173")
     for retained in ("514", "194", "skos:broadMatch", "skos:closeMatch"):
         assert retained in detail
+
+
+def test_catalogue_content_and_detail_sections_agree(audited_site):
+    _, output = audited_site
+    rows = json.loads(gzip.decompress((output / "index.json.gz").read_bytes()))
+    assert {row["identifier"]: row["content"] for row in rows} == {
+        "NCBITaxon:2173": "-++", "NCBITaxon:9999": "+--",
+    }
+    for row in rows:
+        html = rendered_taxon(output, row["identifier"])
+        assert [mark == "+" for mark in row["content"]] == [
+            "<strong>Synonyms:</strong>" in html,
+            "<h2>Strains</h2>" in html,
+            "<h2>Taxonomy mappings</h2>" in html,
+        ]
+    for page in [output / "browse.html", output / "domain/archaea.html"]:
+        html = page.read_text()
+        assert html.count('class="mech-content-strip" role="img"') == 2
+        assert html.count('data-content-filter=') == 3
+    assert (output / "record-facets.js").stat().st_size > 0
 
 
 def test_sources_are_visible_discoverable_and_scrollable(audited_site):

@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="../style.css">
 <script src="../theme-toggle.js"></script>
 <script defer src="../vendor/fflate-0.8.2.js"></script>
-<script defer src="../compressed-data.js?v=ecc71880d23e361d"></script>
-</head>
+<script defer src="../compressed-data.js?v=8a0a0a2982d58aa2"></script>
+<link rel="stylesheet" href="../record-facets.css"></head>
 <body>
 <header class="site-header">
   <a class="brand" href="../index.html">TaxonMech</a>
@@ -90,7 +90,10 @@
         <option value="DEPRECATED">Deprecated</option>
       </select>
     </div>
-    <div class="facet-group">
+<div id="taxon-content-controls" hidden>
+      <p class="meta">Content counts cover all 9 records in this listing.</p>
+      <fieldset class="mech-content-filters"><legend>Record content</legend><label><span>Synonym listing</span><select data-content-filter="synonyms" name="content-synonyms"><option value="">Any</option><option value="present">Recorded (7)</option><option value="missing">Not recorded (2)</option></select></label><label><span>Strain entries</span><select data-content-filter="strains" name="content-strains"><option value="">Any</option><option value="present">Recorded (0)</option><option value="missing">Not recorded (9)</option></select></label><label><span>GTDB taxonomy mappings</span><select data-content-filter="mappings" name="content-mappings"><option value="">Any</option><option value="present">Recorded (0)</option><option value="missing">Not recorded (9)</option></select></label></fieldset>
+    </div>    <div class="facet-group">
       <label for="taxon-sort">Sort by</label>
       <select id="taxon-sort" name="sort">
         <option value="">Default (corpus order)</option>
@@ -109,6 +112,8 @@
   </form>
 </aside>
 <div class="browse-main">
+<script type="application/json" id="record-content-profile">{"features": [{"key": "synonyms", "label": "Synonym listing", "short": "Syn"}, {"key": "strains", "label": "Strain entries", "short": "Str"}, {"key": "mappings", "label": "GTDB taxonomy mappings", "short": "Map"}], "version": 1}</script>
+<div class="mech-content-legend"><p>Syn = Synonym listing · Str = Strain entries · Map = GTDB taxonomy mappings</p><p>+ Recorded · − Not recorded · ? Not assessed · / Inapplicable</p></div><span id="rc011" hidden>Synonym listing: Recorded. Strain entries: Not recorded. GTDB taxonomy mappings: Not recorded</span><span id="rc111" hidden>Synonym listing: Not recorded. Strain entries: Not recorded. GTDB taxonomy mappings: Not recorded</span>
 <p id="taxon-status" role="status">9 records · page 1 of 1.</p>
 <p class="meta">GTDB mappings count source species assertions, not genomes of this NCBI taxon.
 Pooled mappings retain their qualifications and source-specific genome counts on the record.</p>
@@ -120,21 +125,22 @@ Pooled mappings retain their qualifications and source-specific genome counts on
 <caption>Other</caption>
 <thead><tr><th scope="col">Taxon</th><th scope="col">Identifier</th><th scope="col">Rank</th><th scope="col">Domain</th><th scope="col">Sources</th><th scope="col">Strains</th><th scope="col">GTDB mappings</th><th scope="col">Status</th></tr></thead>
 <tbody>
-<tr><td><a href="../taxon.html?id=NCBITaxon:1263854"><em>anaerobic digester metagenome</em></a></td><td><code>NCBITaxon:1263854</code></td><td>SPECIES</td><td>OTHER</td><td>2</td><td>0</td><td>0</td><td>SEEDED</td></tr>
-<tr><td><a href="../taxon.html?id=NCBITaxon:1169740"><em>aquatic metagenome</em></a></td><td><code>NCBITaxon:1169740</code></td><td>SPECIES</td><td>OTHER</td><td>2</td><td>0</td><td>0</td><td>SEEDED</td></tr>
-<tr><td><a href="../taxon.html?id=NCBITaxon:702656"><em>compost metagenome</em></a></td><td><code>NCBITaxon:702656</code></td><td>SPECIES</td><td>OTHER</td><td>2</td><td>0</td><td>0</td><td>SEEDED</td></tr>
-<tr><td><a href="../taxon.html?id=NCBITaxon:408170"><em>human gut metagenome</em></a></td><td><code>NCBITaxon:408170</code></td><td>SPECIES</td><td>OTHER</td><td>2</td><td>0</td><td>0</td><td>SEEDED</td></tr>
-<tr><td><a href="../taxon.html?id=NCBITaxon:256318"><em>metagenome</em></a></td><td><code>NCBITaxon:256318</code></td><td>SPECIES</td><td>OTHER</td><td>2</td><td>0</td><td>0</td><td>SEEDED</td></tr>
-<tr><td><a href="../taxon.html?id=NCBITaxon:410658"><em>soil metagenome</em></a></td><td><code>NCBITaxon:410658</code></td><td>SPECIES</td><td>OTHER</td><td>2</td><td>0</td><td>0</td><td>SEEDED</td></tr>
-<tr><td><a href="../taxon.html?id=NCBITaxon:415540"><em>uncultured marine microorganism</em></a></td><td><code>NCBITaxon:415540</code></td><td>SPECIES</td><td>OTHER</td><td>2</td><td>0</td><td>0</td><td>SEEDED</td></tr>
-<tr><td><a href="../taxon.html?id=NCBITaxon:155900"><em>uncultured organism</em></a></td><td><code>NCBITaxon:155900</code></td><td>SPECIES</td><td>OTHER</td><td>2</td><td>0</td><td>0</td><td>SEEDED</td></tr>
-<tr><td><a href="../taxon.html?id=NCBITaxon:32644"><em>unidentified</em></a></td><td><code>NCBITaxon:32644</code></td><td>SPECIES</td><td>OTHER</td><td>2</td><td>0</td><td>0</td><td>SEEDED</td></tr>
+<tr><td><a href="../taxon.html?id=NCBITaxon:1263854"><em>anaerobic digester metagenome</em></a><span class="mech-content-strip" role="img" aria-labelledby="rc011"><span data-state="present">+Syn</span><span data-state="missing">−Str</span><span data-state="missing">−Map</span></span></td><td><code>NCBITaxon:1263854</code></td><td>SPECIES</td><td>OTHER</td><td>2</td><td>0</td><td>0</td><td>SEEDED</td></tr>
+<tr><td><a href="../taxon.html?id=NCBITaxon:1169740"><em>aquatic metagenome</em></a><span class="mech-content-strip" role="img" aria-labelledby="rc011"><span data-state="present">+Syn</span><span data-state="missing">−Str</span><span data-state="missing">−Map</span></span></td><td><code>NCBITaxon:1169740</code></td><td>SPECIES</td><td>OTHER</td><td>2</td><td>0</td><td>0</td><td>SEEDED</td></tr>
+<tr><td><a href="../taxon.html?id=NCBITaxon:702656"><em>compost metagenome</em></a><span class="mech-content-strip" role="img" aria-labelledby="rc011"><span data-state="present">+Syn</span><span data-state="missing">−Str</span><span data-state="missing">−Map</span></span></td><td><code>NCBITaxon:702656</code></td><td>SPECIES</td><td>OTHER</td><td>2</td><td>0</td><td>0</td><td>SEEDED</td></tr>
+<tr><td><a href="../taxon.html?id=NCBITaxon:408170"><em>human gut metagenome</em></a><span class="mech-content-strip" role="img" aria-labelledby="rc011"><span data-state="present">+Syn</span><span data-state="missing">−Str</span><span data-state="missing">−Map</span></span></td><td><code>NCBITaxon:408170</code></td><td>SPECIES</td><td>OTHER</td><td>2</td><td>0</td><td>0</td><td>SEEDED</td></tr>
+<tr><td><a href="../taxon.html?id=NCBITaxon:256318"><em>metagenome</em></a><span class="mech-content-strip" role="img" aria-labelledby="rc011"><span data-state="present">+Syn</span><span data-state="missing">−Str</span><span data-state="missing">−Map</span></span></td><td><code>NCBITaxon:256318</code></td><td>SPECIES</td><td>OTHER</td><td>2</td><td>0</td><td>0</td><td>SEEDED</td></tr>
+<tr><td><a href="../taxon.html?id=NCBITaxon:410658"><em>soil metagenome</em></a><span class="mech-content-strip" role="img" aria-labelledby="rc011"><span data-state="present">+Syn</span><span data-state="missing">−Str</span><span data-state="missing">−Map</span></span></td><td><code>NCBITaxon:410658</code></td><td>SPECIES</td><td>OTHER</td><td>2</td><td>0</td><td>0</td><td>SEEDED</td></tr>
+<tr><td><a href="../taxon.html?id=NCBITaxon:415540"><em>uncultured marine microorganism</em></a><span class="mech-content-strip" role="img" aria-labelledby="rc111"><span data-state="missing">−Syn</span><span data-state="missing">−Str</span><span data-state="missing">−Map</span></span></td><td><code>NCBITaxon:415540</code></td><td>SPECIES</td><td>OTHER</td><td>2</td><td>0</td><td>0</td><td>SEEDED</td></tr>
+<tr><td><a href="../taxon.html?id=NCBITaxon:155900"><em>uncultured organism</em></a><span class="mech-content-strip" role="img" aria-labelledby="rc111"><span data-state="missing">−Syn</span><span data-state="missing">−Str</span><span data-state="missing">−Map</span></span></td><td><code>NCBITaxon:155900</code></td><td>SPECIES</td><td>OTHER</td><td>2</td><td>0</td><td>0</td><td>SEEDED</td></tr>
+<tr><td><a href="../taxon.html?id=NCBITaxon:32644"><em>unidentified</em></a><span class="mech-content-strip" role="img" aria-labelledby="rc011"><span data-state="present">+Syn</span><span data-state="missing">−Str</span><span data-state="missing">−Map</span></span></td><td><code>NCBITaxon:32644</code></td><td>SPECIES</td><td>OTHER</td><td>2</td><td>0</td><td>0</td><td>SEEDED</td></tr>
 </tbody>
 </table>
 </div>
 </div>
 </section>
-<script defer src="../taxon-browser.js?v=ecc71880d23e361d"></script>
+<script defer src="../record-facets.js"></script>
+<script defer src="../taxon-browser.js?v=8a0a0a2982d58aa2"></script>
 </main>
 <footer>
   <p><strong>TaxonMech</strong> · project-authored data <a href="https://github.com/CultureBotAI/TaxonMech/blob/main/LICENSE-DATA">CC BY 4.0</a>; code <a href="https://github.com/CultureBotAI/TaxonMech/blob/main/LICENSE-CODE">BSD-3-Clause</a>; upstream data retain their source terms · <a href="../index.json.gz">Index JSON.gz</a> · <a href="../index.json">Manifest</a> · <a href="https://github.com/CultureBotAI/TaxonMech/blob/main/src/taxonmech/schema/taxonmech.yaml">LinkML schema</a> · generated by <code>scripts/render_pages.py</code> (corpus digest <code>959c8dfd8771</code>, 626,048 records)</p>

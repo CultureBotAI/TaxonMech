@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ page_title | default("Browse") }} · TaxonMech{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ root }}record-facets.css">{% endblock %}
 {% block content %}
 <nav class="breadcrumbs" aria-label="Breadcrumb">
   <a href="{{ root }}index.html">TaxonMech</a> › <span>{{ heading | default("All records") }}</span>
@@ -69,6 +70,10 @@
         <option value="DEPRECATED">Deprecated</option>
       </select>
     </div>
+    {% if content_controls %}<div id="taxon-content-controls" hidden>
+      <p class="meta">Content counts cover all {{ '{:,}'.format(pagination.total) }} records in this listing.</p>
+      {{ content_controls | safe }}
+    </div>{% endif %}
     <div class="facet-group">
       <label for="taxon-sort">Sort by</label>
       <select id="taxon-sort" name="sort">
@@ -88,6 +93,10 @@
   </form>
 </aside>
 <div class="browse-main">
+{% if content_profile is defined %}
+<script type="application/json" id="record-content-profile">{{ content_profile | tojson }}</script>
+{{ content_legend | safe }}{{ content_descriptions | default('') | safe }}
+{% endif %}
 <p id="taxon-status" role="status">{{ pagination.total }} records · page {{ pagination.page }} of {{ pagination.pages }}.</p>
 <p class="meta">GTDB mappings count source species assertions, not genomes of this NCBI taxon.
 Pooled mappings retain their qualifications and source-specific genome counts on the record.</p>
@@ -102,12 +111,13 @@ Pooled mappings retain their qualifications and source-specific genome counts on
 <thead><tr><th scope="col">Taxon</th><th scope="col">Identifier</th><th scope="col">Rank</th><th scope="col">Domain</th><th scope="col">Sources</th><th scope="col">Strains</th><th scope="col">GTDB mappings</th><th scope="col">Status</th></tr></thead>
 <tbody>
 {% for r in records %}
-<tr><td><a href="{{ root }}{{ r.page }}"><em>{{ r.label }}</em></a></td><td><code>{{ r.identifier }}</code></td><td>{{ r.rank or "" }}</td><td>{{ r.domain }}</td><td>{{ r.sources | length }}</td><td>{{ r.strain_count }}</td><td>{{ r.gtdb_mapping_count | default(0) }}{% if r.gtdb_pooled_mapping_count %} ({{ r.gtdb_pooled_mapping_count }} pooled){% endif %}</td><td>{{ r.status }}</td></tr>
+<tr><td><a href="{{ root }}{{ r.page }}"><em>{{ r.label }}</em></a>{% if r.content is defined %}{{ content_strip(r.content) | safe }}{% endif %}</td><td><code>{{ r.identifier }}</code></td><td>{{ r.rank or "" }}</td><td>{{ r.domain }}</td><td>{{ r.sources | length }}</td><td>{{ r.strain_count }}</td><td>{{ r.gtdb_mapping_count | default(0) }}{% if r.gtdb_pooled_mapping_count %} ({{ r.gtdb_pooled_mapping_count }} pooled){% endif %}</td><td>{{ r.status }}</td></tr>
 {% endfor %}
 </tbody>
 </table>
 </div>
 </div>
 </section>
+<script defer src="{{ root }}record-facets.js"></script>
 <script defer src="{{ root }}taxon-browser.js?v={{ script_version | default('1') }}"></script>
 {% endblock %}
