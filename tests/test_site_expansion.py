@@ -29,6 +29,22 @@ def test_published_content_component_matches_its_release():
         assert (vendor / asset).read_bytes() == (ROOT / "pages" / asset).read_bytes()
 
 
+def test_tampered_component_cannot_overwrite_published_catalogue(tmp_path, monkeypatch):
+    from scripts import render_pages
+
+    existing = tmp_path / "pages"
+    existing.mkdir()
+    previous = existing / "index.html"
+    previous.write_text("previous site")
+    vendor = shutil.copytree(render_pages.CONTENT_RELEASE, tmp_path / "vendor")
+    (vendor / "record-facets.css").write_text("altered")
+    monkeypatch.setattr(render_pages, "CONTENT_RELEASE", vendor)
+    with pytest.raises(ValueError, match="differ from the pinned release"):
+        render_pages.render(existing)
+    assert list(existing.iterdir()) == [previous]
+    assert previous.read_text() == "previous site"
+
+
 def test_static_pagination_reaches_every_record(monkeypatch, tmp_path):
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     from scripts.render_pages import template_environment, write_browse_pages

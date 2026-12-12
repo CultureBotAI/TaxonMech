@@ -18,6 +18,7 @@ from pathlib import Path
 from scripts.build_pages_artifact import MAX_SITE_BYTES
 from scripts.render_pages import (
     TEMPLATES_DIR,
+    read_content_assets,
     stage_content_assets,
     template_environment,
     write_catalogues,
@@ -50,6 +51,7 @@ def detail_vectors(snapshot: Path, entries: list[dict], buckets: list[str]) -> N
 def rebuild(snapshot: Path, output: Path, bucket: str | None) -> None:
     if snapshot.resolve() == output.resolve():
         raise ValueError("Supply a separate output directory to preserve the reference snapshot")
+    content_assets = read_content_assets()
     manifest = json.loads((snapshot / "index.json").read_text())
     compressed = (snapshot / manifest["path"]).read_bytes()
     if hashlib.sha256(compressed).hexdigest() != manifest["sha256"] or len(compressed) != manifest["bytes"]:
@@ -75,9 +77,9 @@ def rebuild(snapshot: Path, output: Path, bucket: str | None) -> None:
     for row in entries:
         by_domain[row["domain"]].append(row)
     output.mkdir(parents=True, exist_ok=True)
+    stage_content_assets(output, content_assets)
     write_catalogues(env, output, entries, [row for row in entries if row["has_type_strain"]], by_domain)
     write_search_index(output, entries)
-    stage_content_assets(output)
     for asset in ["style.css", "taxon-browser.js"]:
         shutil.copyfile(TEMPLATES_DIR / asset, output / asset)
     # Other pages embed a hash of all viewer scripts. Only these three base pages

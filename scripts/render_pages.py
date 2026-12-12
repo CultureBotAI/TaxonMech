@@ -31,10 +31,12 @@ import yaml
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from taxonmech.catalogue_content import FACETS, PROFILE, content_vector, static_descriptions, static_strip
+from taxonmech.claw_facets.facets import verify
 from taxonmech.corpus import REPO_ROOT, TAXA_DIR, load_records
 from taxonmech.mechanism_graph import published_graph
 
 TEMPLATES_DIR = REPO_ROOT / "src" / "taxonmech" / "templates"
+CONTENT_RELEASE = TEMPLATES_DIR.parent / "claw_facets"
 PAGES_DIR = REPO_ROOT / "pages"
 BROWSE_PAGE_SIZE = 200
 # Sources whose licence requires attribution wherever their metadata is
@@ -187,6 +189,7 @@ def template_environment() -> Environment:
 
 
 def render(out_dir: Path) -> None:
+    content_assets = read_content_assets()
     env = template_environment()
     records = load_records()
     by_domain: dict[str, list[dict]] = defaultdict(list)
@@ -243,7 +246,7 @@ def render(out_dir: Path) -> None:
     shutil.copy(TEMPLATES_DIR / "theme-toggle.js", out_dir / "theme-toggle.js")
     shutil.copy(TEMPLATES_DIR / "compressed-data.js", out_dir / "compressed-data.js")
     shutil.copy(TEMPLATES_DIR / "taxon-browser.js", out_dir / "taxon-browser.js")
-    stage_content_assets(out_dir)
+    stage_content_assets(out_dir, content_assets)
     shutil.copy(TEMPLATES_DIR / "taxon-viewer.js", out_dir / "taxon-viewer.js")
     shutil.copytree(TEMPLATES_DIR / "vendor", out_dir / "vendor", dirs_exist_ok=True)
 
@@ -319,10 +322,20 @@ def write_corpus_map(out_dir: Path, index: list[dict]) -> None:
     (out_dir / "corpus_map.json.gz").write_bytes(gzip_bytes(raw))
 
 
-def stage_content_assets(out_dir: Path) -> None:
-    vendor = TEMPLATES_DIR.parent / "claw_facets"
+def read_content_assets() -> dict[str, bytes]:
+    verify(CONTENT_RELEASE)
+    hashes = json.loads((CONTENT_RELEASE / "release.json").read_bytes())["files"]
+    assets = {}
     for name in ("record-facets.css", "record-facets.js"):
-        shutil.copyfile(vendor / name, out_dir / name)
+        assets[name] = (CONTENT_RELEASE / name).read_bytes()
+        if hashlib.sha256(assets[name]).hexdigest() != hashes[name]:
+            raise ValueError(f"record facet asset changed during generation: {name}")
+    return assets
+
+
+def stage_content_assets(out_dir: Path, assets: dict[str, bytes]) -> None:
+    for name, content in assets.items():
+        (out_dir / name).write_bytes(content)
 
 
 def write_search_index(out_dir: Path, index: list[dict]) -> None:
