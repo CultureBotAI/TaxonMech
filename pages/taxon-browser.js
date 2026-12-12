@@ -17,6 +17,19 @@
   const status = document.getElementById("taxon-status");
   const previous = document.getElementById("taxon-prev");
   const next = document.getElementById("taxon-next");
+  const profileNode = document.getElementById("record-content-profile");
+  const content = profileNode?.textContent && globalThis.MechContentFacets?.create(JSON.parse(profileNode.textContent));
+  const controls = content ? Array.from(browser.querySelectorAll("[data-content-filter]")) : [];
+  const selection = () => Object.fromEntries(controls.map(control => [control.dataset.contentFilter, control.value]));
+  const stripTemplates = new Map();
+  function appendStrip(cell, vector) {
+    if (!stripTemplates.has(vector)) {
+      const template = document.createElement("template");
+      template.innerHTML = content.strip(vector);
+      stripTemplates.set(vector, template.content);
+    }
+    cell.append(stripTemplates.get(vector).cloneNode(true));
+  }
   let rows = [], filtered = [], page = Number(browser.dataset.page) - 1;
   const element = (tag, text) => {
     const node = document.createElement(tag);
@@ -32,6 +45,10 @@
     const sortVal = sortSelect ? (sortSelect.value || "") : "";
     if (sortVal) params.set("sort", sortVal);
     else params.delete("sort");
+    for (const control of controls) {
+      if (control.value) params.set(control.name, control.value);
+      else params.delete(control.name);
+    }
     const qs = params.toString();
     window.history.replaceState(null, "", window.location.pathname + (qs ? "?" + qs : "") + (window.location.hash || ""));
   }
@@ -43,6 +60,7 @@
       link.href = root + row.page;
       link.append(element("em", row.label));
       name.append(link);
+      if (content) appendStrip(name, row.content);
       tr.append(name);
       const mappings = (row.gtdb_mapping_count || 0) +
         (row.gtdb_pooled_mapping_count ? " (" + row.gtdb_pooled_mapping_count + " pooled)" : "");
@@ -63,6 +81,7 @@
     const typeVal = typeFilter ? (typeFilter.value || "") : "";
     const statusVal = statusFilter ? (statusFilter.value || "") : "";
     const sortVal = sortSelect ? (sortSelect.value || "") : "";
+    const matches = controls.some(control => control.value) ? content.matching(selection()) : null;
     filtered = rows.filter(row => {
       if (term && !row.searchText.includes(term)) return false;
       if (domVal && row.domain !== domVal) return false;
@@ -72,7 +91,7 @@
       if (typeVal === "strains" && !(row.strain_count > 0)) return false;
       if (typeVal === "gtdb" && !(row.gtdb_mapping_count > 0)) return false;
       if (statusVal && row.status !== statusVal) return false;
-      return true;
+      return !matches || matches(row.content);
     });
     if (sortVal) {
       filtered = filtered.slice().sort((a, b) => {
@@ -100,17 +119,32 @@
     if (initialQ && !query.value) query.value = initialQ;
     const initialSort = params.get("sort") || "";
     if (initialSort && sortSelect && !sortSelect.value) sortSelect.value = initialSort;
+    const zeroLabels = {unassessed: "Not assessed (0)", inapplicable: "Inapplicable (0)"};
+    for (const control of controls) {
+      const value = params.get(control.name);
+      if (!value) continue;
+      if (Object.hasOwn(zeroLabels, value) && !Array.from(control.options).some(option => option.value === value)) {
+        control.add(new Option(zeroLabels[value], value));
+      }
+      control.value = value;
+    }
   }
   window.TaxonMechData.loadJSON(root + "index.json.gz").then(data => {
+    if (profileNode?.textContent && !content) throw new Error("Content component unavailable");
+    const validate = content && content.matching({});
     rows = data.filter(row => (!browser.dataset.domain || row.domain === browser.dataset.domain) &&
-      (browser.dataset.typed !== "true" || row.has_type_strain)).map(row => ({...row,
-      searchText: [row.identifier, row.label, row.rank, row.domain, ...(row.sources || [])].join(" ").toLowerCase()}));
+      (browser.dataset.typed !== "true" || row.has_type_strain));
+    for (const row of rows) {
+      if (validate) validate(row.content);
+      row.searchText = [row.identifier, row.label, row.rank, row.domain, ...(row.sources || [])].join(" ").toLowerCase();
+    }
     filtered = rows;
     document.getElementById("taxon-search").hidden = false;
     document.getElementById("taxon-static-pages").hidden = true;
     document.getElementById("taxon-dynamic-pages").hidden = false;
+    if (content) document.getElementById("taxon-content-controls").hidden = false;
     query.addEventListener("input", search);
-    for (const control of [domainFilter, rankFilter, sourceFilter, typeFilter, statusFilter, sortSelect]) {
+    for (const control of [domainFilter, rankFilter, sourceFilter, typeFilter, statusFilter, sortSelect, ...controls]) {
       if (control && typeof control.addEventListener === "function") {
         control.addEventListener("change", search);
       }
@@ -124,6 +158,7 @@
         if (typeFilter) typeFilter.value = browser.dataset.typed === "true" ? "typed" : "";
         if (statusFilter) statusFilter.value = "";
         if (sortSelect) sortSelect.value = "";
+        for (const control of controls) control.value = "";
         search();
       });
     }
@@ -132,7 +167,7 @@
     });
     previous.addEventListener("click", () => { page--; render(); });
     next.addEventListener("click", () => { page++; render(); });
-    if (query.value || (sortSelect && sortSelect.value)) search();
+    if (query.value || (sortSelect && sortSelect.value) || controls.some(control => control.value)) search();
     else render();
   }).catch(() => {
     status.append(" Search is unavailable; use the page links to browse all records.");

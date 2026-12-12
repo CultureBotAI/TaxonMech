@@ -30,6 +30,7 @@ from urllib.parse import quote, unquote, urlsplit
 import yaml
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+from taxonmech.catalogue_content import FACETS, PROFILE, content_vector, static_descriptions, static_strip
 from taxonmech.corpus import REPO_ROOT, TAXA_DIR, load_records
 from taxonmech.mechanism_graph import published_graph
 
@@ -179,6 +180,7 @@ def template_environment() -> Environment:
     env.filters["curie_url"] = curie_url
     env.filters["external_url"] = external_url
     env.filters["deposit_label"] = deposit_label
+    env.globals.update(content_profile=PROFILE, content_strip=static_strip, content_legend=FACETS.legend())
     env.globals["script_version"] = hashlib.sha256(b"".join(
         path.read_bytes() for path in sorted(TEMPLATES_DIR.glob("*.js")))).hexdigest()[:16]
     return env
@@ -190,6 +192,7 @@ def render(out_dir: Path) -> None:
     by_domain: dict[str, list[dict]] = defaultdict(list)
     index = []
     parents = {}
+    with_synonyms = set()
     for _path, doc in records:
         sources = sorted({a["source"] for a in doc.get("source_attestations") or []})
         gtdb_mappings = [m for m in doc.get("taxonomy_mappings") or [] if m.get("source") == "GTDB"]
@@ -210,6 +213,8 @@ def render(out_dir: Path) -> None:
                 m.get("mapping_predicate") == "skos:broadMatch" for m in gtdb_mappings),
         }
         parents[entry["identifier"]] = doc.get("parent_taxon")
+        if doc.get("synonyms"):
+            with_synonyms.add(entry["identifier"])
         by_domain[entry["domain"]].append(entry)
         index.append(entry)
 
@@ -218,6 +223,8 @@ def render(out_dir: Path) -> None:
     env.globals["corpus_digest"] = hashlib.sha256(
         json.dumps(index, separators=(",", ":"), ensure_ascii=False, sort_keys=True).encode("utf-8")
     ).hexdigest()[:12]
+    for entry in index:
+        entry["content"] = content_vector(entry["identifier"] in with_synonyms, entry)
     children = defaultdict(list)
     for entry in index:
         parent = parents[entry["identifier"]]
@@ -236,6 +243,7 @@ def render(out_dir: Path) -> None:
     shutil.copy(TEMPLATES_DIR / "theme-toggle.js", out_dir / "theme-toggle.js")
     shutil.copy(TEMPLATES_DIR / "compressed-data.js", out_dir / "compressed-data.js")
     shutil.copy(TEMPLATES_DIR / "taxon-browser.js", out_dir / "taxon-browser.js")
+    stage_content_assets(out_dir)
     shutil.copy(TEMPLATES_DIR / "taxon-viewer.js", out_dir / "taxon-viewer.js")
     shutil.copytree(TEMPLATES_DIR / "vendor", out_dir / "vendor", dirs_exist_ok=True)
 
@@ -250,17 +258,8 @@ def render(out_dir: Path) -> None:
         env.get_template("index.html").render(domains=domains, total=len(index), strains=strains,
                                               with_type=with_type, root=""),
         encoding="utf-8")
-    write_browse_pages(env, out_dir, "browse", index)
-    write_browse_pages(env, out_dir, "type-strains", typed, typed=True,
-                       page_title="Taxa with a type strain", heading="Taxa with a type strain",
-                       lede=f"{len(typed)} records list a BacDive strain whose deposit "
-                            "LPSN names as the type strain.")
+    write_catalogues(env, out_dir, index, typed, by_domain)
     write_search_index(out_dir, index)
-
-    for dom in domains:
-        write_browse_pages(env, out_dir, f"domain/{dom['name'].lower()}", by_domain[dom["name"]],
-                           root="../", domain=dom["name"], page_title=dom["name"].capitalize(),
-                           heading=dom["name"].capitalize(), lede=dom["blurb"])
 
     write_taxon_data(env, out_dir, records)
     (out_dir / "taxon.html").write_text(
@@ -320,6 +319,12 @@ def write_corpus_map(out_dir: Path, index: list[dict]) -> None:
     (out_dir / "corpus_map.json.gz").write_bytes(gzip_bytes(raw))
 
 
+def stage_content_assets(out_dir: Path) -> None:
+    vendor = TEMPLATES_DIR.parent / "claw_facets"
+    for name in ("record-facets.css", "record-facets.js"):
+        shutil.copyfile(vendor / name, out_dir / name)
+
+
 def write_search_index(out_dir: Path, index: list[dict]) -> None:
     """Publish the complete search data without an oversized plain JSON blob."""
     payload = (json.dumps(index, separators=(",", ":"), ensure_ascii=False) + "\n").encode("utf-8")
@@ -377,10 +382,24 @@ def write_taxon_data(env: Environment, out_dir: Path, records) -> None:
         json.dumps({"buckets": buckets}, separators=(",", ":")) + "\n", encoding="utf-8")
 
 
+def write_catalogues(env: Environment, out_dir: Path, index: list[dict], typed: list[dict],
+                     by_domain: dict[str, list[dict]]) -> None:
+    write_browse_pages(env, out_dir, "browse", index)
+    write_browse_pages(env, out_dir, "type-strains", typed, typed=True,
+                       page_title="Taxa with a type strain", heading="Taxa with a type strain",
+                       lede=f"{len(typed)} records list a BacDive strain whose deposit "
+                            "LPSN names as the type strain.")
+    for domain, entries in sorted(by_domain.items()):
+        write_browse_pages(env, out_dir, f"domain/{domain.lower()}", entries, root="../", domain=domain,
+                           page_title=domain.capitalize(), heading=domain.capitalize(),
+                           lede=DOMAIN_BLURB.get(domain, ""))
+
+
 def write_browse_pages(env: Environment, out_dir: Path, stem: str, entries: list[dict],
                        *, root: str = "", domain: str = "", typed: bool = False, **context) -> None:
     """Bound static tables and retain a complete browse route without JavaScript."""
     count = max(1, (len(entries) + BROWSE_PAGE_SIZE - 1) // BROWSE_PAGE_SIZE)
+    controls = FACETS.controls(FACETS.counts(r["content"] for r in entries))
 
     def name(number: int) -> str:
         return f"{stem}{'-' + str(number) if number > 1 else ''}.html"
@@ -392,8 +411,10 @@ def write_browse_pages(env: Environment, out_dir: Path, stem: str, entries: list
                       "previous": root + name(number - 1) if number > 1 else "",
                       "next": root + name(number + 1) if number < count else "",
                       "domain": domain, "typed": typed, "size": BROWSE_PAGE_SIZE}
+        records = entries[(number - 1) * BROWSE_PAGE_SIZE:number * BROWSE_PAGE_SIZE]
+        names = static_descriptions(r["content"] for r in records)
         path.write_text(env.get_template("browse.html").render(
-            records=entries[(number - 1) * BROWSE_PAGE_SIZE:number * BROWSE_PAGE_SIZE], root=root,
+            records=records, root=root, content_controls=controls, content_descriptions=names,
             pagination=pagination, **context), encoding="utf-8")
 
 
