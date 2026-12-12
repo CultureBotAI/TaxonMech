@@ -23,8 +23,27 @@
   const previous = document.getElementById("taxon-prev");
   const next = document.getElementById("taxon-next");
   const profileNode = document.getElementById("record-content-profile");
-  const content = profileNode?.textContent && globalThis.MechContentFacets?.create(JSON.parse(profileNode.textContent));
-  const controls = content ? Array.from(browser.querySelectorAll("[data-content-filter]")) : [];
+  const keys = ["synonyms", "strains", "mappings"];
+  const states = ["present", "missing", "unassessed", "inapplicable"];
+  const saved = new URLSearchParams(window.location?.search || "");
+  const savedContent = new Map(keys.map(key => [key, saved.get("content-" + key)])
+    .filter(([, value]) => states.includes(value)));
+  let content = null, controls = [];
+  if (profileNode?.textContent && globalThis.MechContentFacets) {
+    try {
+      const profile = JSON.parse(profileNode.textContent);
+      const viewer = globalThis.MechContentFacets.create(profile);
+      const fields = Array.from(browser.querySelectorAll("[data-content-filter]"));
+      if (fields.length === keys.length && profile.features.length === keys.length &&
+          keys.every((key, i) => key === profile.features[i].key &&
+            key === fields[i].dataset.contentFilter && fields[i].name === "content-" + key)) {
+        content = viewer;
+        controls = fields;
+      }
+    } catch {
+      // The native table and its index can be used without the optional profile.
+    }
+  }
   const selection = () => Object.fromEntries(controls.map(control => [control.dataset.contentFilter, control.value]));
   const stripTemplates = new Map();
   function appendStrip(cell, vector) {
@@ -54,9 +73,10 @@
       if (control?.value && control.value !== defaultValue) params.set(key, control.value);
       else params.delete(key);
     }
-    for (const control of controls) {
-      if (control.value) params.set(control.name, control.value);
-      else params.delete(control.name);
+    for (const key of keys) {
+      const value = content ? controls.find(field => field.dataset.contentFilter === key)?.value : savedContent.get(key);
+      if (value) params.set("content-" + key, value);
+      else params.delete("content-" + key);
     }
     const qs = params.toString();
     window.history.replaceState(null, "", window.location.pathname + (qs ? "?" + qs : "") + (window.location.hash || ""));
@@ -64,6 +84,16 @@
   function render() {
     page = Math.max(0, Math.min(page, Math.ceil(filtered.length / pageSize) - 1));
     tbody.replaceChildren();
+    if (!content && savedContent.size) {
+      status.textContent = "Results for the selected record content are unavailable. ";
+      const clear = element("a", "Clear record-content filters");
+      const url = new URL(window.location.href);
+      for (const key of keys) url.searchParams.delete("content-" + key);
+      clear.href = url.href;
+      status.append(clear);
+      previous.disabled = next.disabled = true;
+      return;
+    }
     for (const row of filtered.slice(page * pageSize, (page + 1) * pageSize)) {
       const tr = element("tr"), name = element("td"), link = element("a");
       link.href = root + row.page;
@@ -90,7 +120,7 @@
     const typeVal = typeFilter ? (typeFilter.value || "") : "";
     const statusVal = statusFilter ? (statusFilter.value || "") : "";
     const sortVal = sortSelect ? (sortSelect.value || "") : "";
-    const matches = controls.some(control => control.value) ? content.matching(selection()) : null;
+    const matches = content && controls.some(control => control.value) ? content.matching(selection()) : null;
     filtered = rows.filter(row => {
       if (term && !row.searchText.includes(term)) return false;
       if (domVal && row.domain !== domVal) return false;
@@ -144,13 +174,24 @@
       control.value = value;
     }
   }
+  if (savedContent.size) {
+    tbody.replaceChildren();
+    status.textContent = "Loading records matching the selected content…";
+    document.getElementById("taxon-static-pages").hidden = true;
+  }
   window.TaxonMechData.loadJSON(root + "index.json.gz").then(data => {
-    if (profileNode?.textContent && !content) throw new Error("Content component unavailable");
-    const validate = content && content.matching({});
     rows = data.filter(row => (!browser.dataset.domain || row.domain === browser.dataset.domain) &&
       (browser.dataset.typed !== "true" || row.has_type_strain));
+    if (content) {
+      try {
+        const validate = content.matching({});
+        for (const row of rows) validate(row.content);
+      } catch {
+        content = null;
+        controls = [];
+      }
+    }
     for (const row of rows) {
-      if (validate) validate(row.content);
       row.searchText = [row.identifier, row.label, row.rank, row.domain, ...(row.sources || [])].join(" ").toLowerCase();
     }
     filtered = rows;
@@ -166,6 +207,7 @@
     }
     if (resetBtn && typeof resetBtn.addEventListener === "function") {
       resetBtn.addEventListener("click", () => {
+        savedContent.clear();
         query.value = "";
         for (const [control, , defaultValue] of nativeFilters) {
           if (control) control.value = defaultValue;
@@ -184,6 +226,11 @@
     if (query.value || (sortSelect && sortSelect.value) || hasNativeFilter || controls.some(control => control.value)) search();
     else render();
   }).catch(() => {
-    status.append(" Search is unavailable; use the page links to browse all records.");
+    if (savedContent.size) {
+      content = null;
+      render();
+    } else {
+      status.append(" Search is unavailable; use the page links to browse all records.");
+    }
   });
 })();
