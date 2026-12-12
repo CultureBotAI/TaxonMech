@@ -94,6 +94,11 @@ async function run() {
     assert.equal(await page.locator('[data-content-filter="synonyms"]').inputValue(), "unassessed");
     assert.equal(await strip.count(), rows.filter(row => row.content[0] === "?").length);
     assert.match(page.url(), /content-synonyms=unassessed/);
+    await page.goto(base + "browse.html?content-synonyms=recorded&campaign=review");
+    await ready();
+    assert.equal(await page.locator('[data-content-filter="synonyms"]').evaluate(
+      control => control.selectedOptions[0]?.textContent), "Any");
+    assert.equal(new URL(page.url()).search, "?campaign=review");
     const offline = await browser.newPage({javaScriptEnabled: false, viewport: {width: 390, height: 844}});
     const noJsName = rows.length > 200 ? "browse-2.html" : "browse.html";
     await offline.goto(base + noJsName);

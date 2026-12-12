@@ -167,7 +167,7 @@
     const zeroLabels = {unassessed: "Not assessed (0)", inapplicable: "Inapplicable (0)"};
     for (const control of controls) {
       const value = params.get(control.name);
-      if (!value) continue;
+      if (!states.includes(value)) continue;
       if (Object.hasOwn(zeroLabels, value) && !Array.from(control.options).some(option => option.value === value)) {
         control.add(new Option(zeroLabels[value], value));
       }
@@ -223,7 +223,9 @@
     previous.addEventListener("click", () => { page--; render(); });
     next.addEventListener("click", () => { page++; render(); });
     const hasNativeFilter = nativeFilters.some(([field, , initial]) => field?.value && field.value !== initial);
-    if (query.value || (sortSelect && sortSelect.value) || hasNativeFilter || controls.some(control => control.value)) search();
+    const invalidContent = keys.some(key => saved.has("content-" + key) && !savedContent.has(key));
+    if (query.value || (sortSelect && sortSelect.value) || hasNativeFilter || invalidContent ||
+        controls.some(control => control.value)) search();
     else render();
   }).catch(() => {
     if (savedContent.size) {
