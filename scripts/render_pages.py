@@ -263,6 +263,9 @@ def render(out_dir: Path) -> None:
         encoding="utf-8")
     write_catalogues(env, out_dir, index, typed, by_domain)
     write_search_index(out_dir, index)
+    from taxonmech.tree import link_tree, write_tree
+    write_tree(out_dir, index)
+    link_tree(out_dir)
 
     write_taxon_data(env, out_dir, records)
     (out_dir / "taxon.html").write_text(
