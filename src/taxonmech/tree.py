@@ -23,27 +23,29 @@ def write_tree(out: Path, index: list[dict]) -> None:
         grouped[domain][rank].append((row["identifier"], row["label"] or row["identifier"]))
     groups = []
     written = set()
-    for group_number, (domain, ranks) in enumerate(sorted(grouped.items())):
+    for domain, ranks in sorted(grouped.items()):
         children = []
-        for rank_number, (rank, members) in enumerate(sorted(ranks.items())):
+        for rank, members in sorted(ranks.items()):
             members.sort(key=lambda item: (item[1].casefold(), item[0]))
-            prefix = f"group-{group_number}-rank-{rank_number}"
+            chunks = []
             for start in range(0, len(members), CHUNK_SIZE):
                 chunk = members[start : start + CHUNK_SIZE]
                 payload = json.dumps(chunk, ensure_ascii=False, separators=(",", ":")).encode()
-                path = directory / f"{prefix}-{start // CHUNK_SIZE}.json.gz"
+                path = directory / f"chunk-{hashlib.sha256(payload).hexdigest()}.json.gz"
+                chunks.append(path.name)
                 written.add(path.name)
                 with (path.open("wb") as target,
                       gzip.GzipFile(filename="", fileobj=target, mode="wb", mtime=0) as compressed):
                     compressed.write(payload)
-            children.append({"id": rank, "label": rank, "count": len(members), "prefix": prefix})
+            children.append({"id": rank, "label": rank, "count": len(members), "chunks": chunks})
         groups.append({"id": domain, "label": domain, "count": sum(c["count"] for c in children),
                        "children": children})
     (directory / "groups.json").write_text(json.dumps({"chunkSize": CHUNK_SIZE, "groups": groups},
-                                                      ensure_ascii=False, indent=2) + "\n")
-    for old in directory.glob("group-*-rank-*-*.json.gz"):
-        if old.name not in written:
-            old.unlink()
+                                                      ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    for owned_pattern in ("chunk-*.json.gz", "group-*-rank-*-*.json.gz"):
+        for old in directory.glob(owned_pattern):
+            if old.name not in written:
+                old.unlink()
 
 
 def link_tree(out: Path) -> None:
@@ -60,7 +62,7 @@ def link_tree(out: Path) -> None:
 
 def refresh_published_tree(out: Path) -> None:
     """Refresh this view from the verified native search export between full builds."""
-    descriptor = json.loads((out / "index.json").read_text())
+    descriptor = json.loads((out / "index.json").read_text(encoding="utf-8"))
     packed = (out / "index.json.gz").read_bytes()
     if descriptor["path"] != "index.json.gz" or hashlib.sha256(packed).hexdigest() != descriptor["sha256"]:
         raise ValueError("Published search index does not match its descriptor")

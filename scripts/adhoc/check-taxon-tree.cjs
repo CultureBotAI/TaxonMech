@@ -5,6 +5,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 
 async function main() {
   const base = new URL(process.argv[2]);
+  if (!base.pathname.endsWith("/")) base.pathname += "/";
   const browser = await chromium.launch({channel: "chrome"});
   const page = await browser.newPage({viewport: {width: 320, height: 900}});
   const errors = [], requests = [];
@@ -14,10 +15,10 @@ async function main() {
     await page.goto(new URL("index.html", base).href);
     await page.getByRole("link", {name: "Explore the taxon tree"}).click();
     const treeURL = new URL("taxon-tree.html", base);
-    assert.equal(page.url(), treeURL.href);
+    await page.waitForURL(treeURL.href);
     const category = page.locator(".mt-chart-link").first();
     await category.waitFor();
-    assert.equal(requests.filter(url => url.includes("group-") && url.endsWith(".json.gz")).length, 0);
+    assert.equal(requests.filter(url => url.includes("/tree/chunk-")).length, 0);
     assert.equal(requests.filter(url => url.includes("taxon-details/")).length, 0);
     const numbers = await (await page.request.get(new URL("tree/groups.json", base).href)).json();
     assert.equal(await page.locator(".mt-branch").count(), numbers.groups.length);
@@ -32,12 +33,13 @@ async function main() {
     await first.click();
     const full = page.getByRole("link", {name: "Open full record"});
     await full.waitFor();
-    const destination = await full.getAttribute("href");
-    assert.equal(new URL(destination).origin, base.origin);
+    const destination = new URL(await full.getAttribute("href"), page.url()).href;
+    assert.equal(destination, new URL("taxon.html?id=" + encodeURIComponent(id), base).href);
     const deepLink = page.url();
     await full.click();
     await page.waitForURL(destination);
-    assert.ok((await page.request.get(destination)).ok());
+    await page.locator("#taxon-record h1").waitFor();
+    assert.ok((await page.locator("#taxon-record").textContent()).includes(id));
     await page.goBack();
     await full.waitFor();
     assert.equal(await page.locator(".mt-primary-id").textContent(), id);
@@ -49,7 +51,7 @@ async function main() {
     await full.waitFor();
     assert.equal(await page.locator(".mt-primary-id").textContent(), id);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    assert.ok(requests.some(url => url.includes("group-") && url.endsWith(".json.gz")));
+    assert.ok(requests.some(url => url.includes("/tree/chunk-")));
     assert.equal(requests.filter(url => url.includes("index.json.gz")).length, 0);
 
     assert.deepEqual(errors, []);
