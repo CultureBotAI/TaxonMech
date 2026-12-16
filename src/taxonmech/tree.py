@@ -33,9 +33,9 @@ def write_tree(out: Path, index: list[dict]) -> None:
                 payload = json.dumps(chunk, ensure_ascii=False, separators=(",", ":")).encode()
                 path = directory / f"{prefix}-{start // CHUNK_SIZE}.json.gz"
                 written.add(path.name)
-                with path.open("wb") as target:
-                    with gzip.GzipFile(filename="", fileobj=target, mode="wb", mtime=0) as compressed:
-                        compressed.write(payload)
+                with (path.open("wb") as target,
+                      gzip.GzipFile(filename="", fileobj=target, mode="wb", mtime=0) as compressed):
+                    compressed.write(payload)
             children.append({"id": rank, "label": rank, "count": len(members), "prefix": prefix})
         groups.append({"id": domain, "label": domain, "count": sum(c["count"] for c in children),
                        "children": children})
