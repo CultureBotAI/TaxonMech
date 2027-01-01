@@ -89,3 +89,31 @@ def test_a_disagreeing_mapping_label_is_only_carried_verbatim():
     doc = record([row], names=[bridge()])
     assert not any(s["source"] == "GTDB" for s in doc.get("synonyms", []))
     assert doc["taxonomy_mappings"][0]["source_label"] == "s__Other_beta"
+
+
+def detail_html(doc):
+    from scripts.render_pages import template_environment
+
+    return template_environment().get_template("taxon-content.html").render(r=doc, root="", strain_page_count=0)
+
+
+@pytest.mark.parametrize("names", [[], [bridge("Third_gamma")]])
+def test_mapping_only_clusters_never_supply_a_taxon_genome_count(names):
+    rows = [mapping("Other_beta", "skos:broadMatch", 1691), mapping("Sample_alpha", "skos:broadMatch", 42)]
+    doc = record(rows, names=names)
+    attestation = next(a for a in doc["source_attestations"] if a["source"] == "GTDB")
+    assert {"source_id", "mapping_predicate", "assertion_count", "assertion_unit"}.isdisjoint(attestation)
+    assert [m["genome_count"] for m in doc["taxonomy_mappings"]] == [1691, 42]
+    html = detail_html(doc)
+    source_table = html.split("<h2>Source attestations</h2>")[1].split("</table>")[0]
+    mapping_table = html.split("<h2>Taxonomy mappings</h2>")[1].split("</table>")[0]
+    assert "1691" not in source_table and ">42<" not in source_table
+    assert "1691" in mapping_table and ">42<" in mapping_table
+    assert "Genomes in source cluster" in mapping_table
+
+
+def test_identified_cluster_with_zero_genomes_keeps_its_count():
+    doc = record([mapping(count=0)])
+    attestation = next(a for a in doc["source_attestations"] if a["source"] == "GTDB")
+    assert attestation["source_id"] == mapping()["gtdb_id"]
+    assert (attestation["assertion_count"], attestation["assertion_unit"]) == (0, "GENOME")

@@ -1528,19 +1528,18 @@ def build_document(concept: Concept, inv: Inventory) -> dict[str, Any]:
         })
     if mappings:
         primary = mappings[0]
-        pooled = len(mappings) - 1
-        attestations.append({
-            "source": "GTDB",
-            "source_id": primary["source_id"],
-            "source_label": primary["source_label"],
-            "mapping_predicate": primary["mapping_predicate"],
-            # Genomes of the primary species only: the pooled species' genomes
-            # belong to other taxa and summing them would inflate the number.
-            "assertion_count": primary["genome_count"],
-            "assertion_unit": "GENOME",
-            **({"notes": f"{pooled} further GTDB species pool onto this taxon by broadMatch; "
-                          "see taxonomy_mappings."} if pooled else {}),
-        })
+        if primary["source_id"] == identity_id:
+            attestation = {
+                "source": "GTDB", "source_id": identity_id, "source_label": primary["source_label"],
+                "mapping_predicate": primary["mapping_predicate"],
+                "assertion_count": primary["genome_count"], "assertion_unit": "GENOME",
+            }
+            if len(mappings) > 1:
+                attestation["notes"] = "See taxonomy_mappings for the additional source classifications."
+        else:
+            attestation = {"source": "GTDB", "source_label": "GTDB species mappings",
+                           "notes": "See taxonomy_mappings for the source clusters and their genome counts."}
+        attestations.append(attestation)
     if strain_rows or inv.cc_strains.get(tid):
         deposits = {c for s in strain_rows for c in split(s.get("culture_collection_ids", ""))}
         cc_only = [c for c in inv.cc_strains.get(tid, []) if c not in deposits]

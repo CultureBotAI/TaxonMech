@@ -48,7 +48,7 @@
 
 {% if r.taxonomy_mappings %}
 <h2>Taxonomy mappings</h2>
-<table><thead><tr><th>Source</th><th>Taxon</th><th>Predicate</th><th>Genomes</th><th>Notes</th></tr></thead><tbody>
+<table><thead><tr><th>Source</th><th>Taxon</th><th>Predicate</th><th>Genomes in source cluster</th><th>Notes</th></tr></thead><tbody>
 {% for m in r.taxonomy_mappings %}
 <tr><td>{{ m.source }}</td><td>{{ curie(m.source_id) }} {{ m.source_label }}</td><td>{{ m.mapping_predicate or "" }}</td><td>{{ m.genome_count if m.genome_count is not none else "" }}</td><td>{{ m.notes or "" }}</td></tr>
 {% endfor %}
