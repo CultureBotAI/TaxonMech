@@ -2503,30 +2503,20 @@ def test_cycle7_stage6_closed_keys_curation_events_and_provenance_invariants(tmp
     assert any("missing 'notes' or 'snippet'" in f for f in failures)
 
 
-def test_overlay_readme_documents_current_seed_line_ranges_and_reciprocal_ec_numbers_contract():
-    """curation/causal_graphs/README.md must cite current src/taxonmech/seed.py line ranges
-    for load_uniprot_proteins() and validate_causal_graph_proteins() strain_id validation,
-    and document the reciprocal full 4-part EC: CausalNode.xrefs ordering invariant in the
-    UNIPROT_PROTEIN_FIELDS ec_numbers table row (#222, #216, #78)."""
-    import inspect
+def test_overlay_readme_names_validators_and_documents_reciprocal_ec_numbers():
+    from scripts import check_provenance
+    from taxonmech import seed
 
     overlay_readme = (REPO_ROOT / "curation" / "causal_graphs" / "README.md").read_text(
         encoding="utf-8"
     )
-    src_lines, start_line = inspect.getsourcelines(load_uniprot_proteins)
-    end_line = start_line + len(src_lines) - 1
-    expected_load_range = f"{start_line}–{end_line}"
-    assert expected_load_range in overlay_readme, (
-        f"curation/causal_graphs/README.md missing load_uniprot_proteins() range {expected_load_range!r}"
-    )
-    assert "302–347" not in overlay_readme
-    assert "555–560" not in overlay_readme
-    assert "653–670" not in overlay_readme
-    assert "743–748" not in overlay_readme
-    assert "843–860" not in overlay_readme
-    assert "803–808" not in overlay_readme
-    assert "903–920" not in overlay_readme
-    assert "lines 962–967,\n1062–1079" in overlay_readme or "lines 962–967, 1062–1079" in overlay_readme
+    assert not re.search(r"(?:seed|check_provenance)\.py(?:`\s+lines?\s+|:|#L)\d+", overlay_readme)
+    functions = set(re.findall(r"`([a-z_]\w*)\(\)`", overlay_readme))
+    assert {"load_uniprot_proteins", "validate_causal_graph_proteins",
+            "causal_graph_provenance_problems"} <= functions
+    for name in functions:
+        module = check_provenance if name == "causal_graph_provenance_problems" else seed
+        assert callable(getattr(module, name, None)), name
 
     ec_row_lines = [
         line for line in overlay_readme.splitlines() if line.startswith("| `ec_numbers` |")
@@ -2538,7 +2528,7 @@ def test_overlay_readme_documents_current_seed_line_ranges_and_reciprocal_ec_num
         "must appear in `CausalNode.xrefs` in matching order"
     )
     assert expected_ec_phrase in ec_row
-    assert "scripts/check_provenance.py" in ec_row
+    assert "`causal_graph_provenance_problems()`" in ec_row
 
 
 def test_cycle8_stage6_uniprot_catalog_node_grounding_and_protein_edge_topology_gates(
