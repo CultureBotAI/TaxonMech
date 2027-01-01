@@ -363,3 +363,82 @@ def test_corpus_review_coverage_doc_describes_reconciliation_contract() -> None:
     assert "scientific_review: true" in doc_text
     assert "--verify-target-sha256" in doc_text
     assert "#158" in doc_text
+
+
+@pytest.fixture
+def scoped_batch(sample_repo):
+    bundle, = (sample_repo / cri.STRUCTURED_DIR).glob("*/review.yaml")
+    bundle.with_suffix(".md").write_text("Original observations.\n")
+    scope = sample_repo / "curation/seed_scope.tsv"
+    scope.parent.mkdir()
+    header = "identifier\tadded\treason\n"
+    old = header + "NCBITaxon:100\t2026-01-01\tlegacy\nNCBITaxon:200\t2026-01-01\tstructured\n"
+    doc = yaml.safe_load(bundle.read_bytes())
+    doc["source"]["inputs"].append({
+        "path": "curation/seed_scope.tsv", "role": "context", "sha256": _sha256_text(old),
+    })
+    bundle.write_text(yaml.safe_dump(doc))
+    scope.write_text(old.replace("legacy\n", "legacy — retained as DEPRECATED (merged into NCBITaxon:300)\n"))
+    merges = sample_repo / "data/raw/ncbi_merged_ids.tsv"
+    merges.parent.mkdir()
+    merges.write_text("old_taxon_id\tcurrent_taxon_id\nNCBITaxon:100\tNCBITaxon:300\n")
+    return sample_repo, bundle, scope
+
+
+def _renew(root, bundle):
+    shard = cri.SHARD_DIR / "part-00.tsv"
+    receipt, content = cri.scope_renewal(root, bundle, shard)
+    receipt.parent.mkdir(parents=True, exist_ok=True)
+    with receipt.open("xb") as handle:
+        handle.write(content)
+    return receipt
+
+
+def test_renewal_binds_both_scope_versions_and_preserves_the_review(scoped_batch):
+    root, bundle, _ = scoped_batch
+    original = bundle.read_bytes()
+    with pytest.raises(ValueError, match="stale SHA256"):
+        cri.check(root)
+    receipt = _renew(root, bundle)
+    assert cri.check(root)["structured_records"] == 1
+    assert bundle.read_bytes() == original
+    with pytest.raises(FileExistsError):
+        _renew(root, bundle)
+    receipt.write_bytes(receipt.read_bytes() + b" ")
+    with pytest.raises(ValueError, match="renewal"):
+        cri.check(root)
+
+
+@pytest.mark.parametrize("change", ["review", "scope", "merge", "target", "link"])
+def test_scope_renewal_cannot_override_other_drift(scoped_batch, change):
+    root, bundle, scope = scoped_batch
+    receipt = _renew(root, bundle)
+    if change == "review":
+        bundle.with_suffix(".md").write_text("Changed review.\n")
+    elif change == "scope":
+        scope.write_text(scope.read_text().replace("legacy", "different"))
+    elif change == "merge":
+        scope.write_text(scope.read_text().replace("NCBITaxon:300", "NCBITaxon:400"))
+    elif change == "target":
+        path = root / "data/taxa/bacteria/structured_taxon.yaml"
+        path.write_text("different\n")
+    else:
+        other = receipt.rename(receipt.with_suffix(".other"))
+        receipt.symlink_to(other)
+    with pytest.raises(ValueError, match="renewal|stale SHA256|target_sha256"):
+        cri.check(root, verify_target_sha256=change == "target")
+
+
+def test_scope_renewal_rejects_a_change_to_the_reviewed_cohort(scoped_batch):
+    root, bundle, scope = scoped_batch
+    before = scope.read_text()
+    scope.write_text(before.replace("NCBITaxon:100", "NCBITaxon:200"))
+    with pytest.raises(ValueError, match="reviewed target"):
+        _renew(root, bundle)
+
+
+def test_committed_part_13_scope_receipt():
+    bundle, = (cri.ROOT / cri.STRUCTURED_DIR).glob("*-structured-review-shard-part-13/review.yaml")
+    receipt, expected = cri.scope_renewal(cri.ROOT, bundle, cri.SHARD_DIR / "part-13.tsv")
+    assert receipt.read_bytes() == expected
+    assert receipt.stem == hashlib.sha256(expected).hexdigest()

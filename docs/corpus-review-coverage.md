@@ -53,3 +53,14 @@ To additionally recompute and verify the SHA-256 digest of all 602,165 target YA
 ```bash
 uv run python scripts/corpus_review_inventory.py --check --verify-target-sha256
 ```
+
+### Scope renewal for part 13
+
+The original batch and its target hashes remain immutable. A receipt in
+`docs/structured-review-renewals/` records only NCBI merger annotations outside
+the reviewed cohort. The checker removes those suffixes in memory and requires
+the original scope digest byte for byte. It checks each successor against the
+merger table and binds the receipt to both original review files and the shard.
+The receipt filename is the SHA-256 of its canonical JSON. Create it once with
+`scope_renewal` and exclusive file creation. Other drift still fails. The
+receipt makes no scientific judgement and changes no target verification.
