@@ -51,3 +51,21 @@ def test_loose_or_conflicting_mappings_stay_qualified(rows, names, others):
     assert not any(x.startswith("GTDB:") for x in doc.get("xrefs", []))
     assert not any(s["source"] == "GTDB" for s in doc.get("synonyms", []))
     assert {m["source_id"] for m in doc.get("taxonomy_mappings", [])} == {r["gtdb_id"] for r in rows}
+
+
+@pytest.mark.parametrize(("rank", "label", "cluster", "names"), [
+    ("STRAIN", "Sample alpha", "Sample_alpha", []),
+    ("SUBSPECIES", "Sample alpha", "Sample_alpha", [bridge()]),
+    ("NO_RANK", "Sample alpha", "Sample_alpha", [bridge()]),
+    ("SPECIES", "Sample sp.", "Sample_sp.", [bridge("Sample_sp.")]),
+    ("SPECIES", "Sample sp123", "Sample_sp123", []),
+    ("SPECIES", "Uncultured bacterium", "Uncultured_bacterium", []),
+    ("SPECIES", "Sample alpha_A", "Sample_alpha_A", []),
+    ("SPECIES", "Sample alpha", "Other_beta", [bridge("Other_beta", rank="GENUS")]),
+    ("SPECIES", "Sample alpha", "Other_beta", [bridge("Other_beta", gtdb_ids="GTDB:g__Other")]),
+])
+def test_identity_requires_a_named_species_and_species_level_evidence(rank, label, cluster, names):
+    doc = record([mapping(cluster)], label=label, rank=rank, names=names)
+    assert not any(x.startswith("GTDB:") for x in doc.get("xrefs", []))
+    assert not any(s["source"] == "GTDB" for s in doc.get("synonyms", []))
+    assert doc["taxonomy_mappings"][0]["source_label"] == "s__" + cluster

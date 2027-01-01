@@ -202,6 +202,13 @@ INFRASPECIFIC_RANKS = {
     "SEROTYPE", "SEROGROUP", "BIOTYPE", "GENOTYPE", "ISOLATE", "MORPH", "PATHOGROUP",
 }
 RECORD_RANKS = {"SPECIES"} | INFRASPECIFIC_RANKS
+# Conservative lexical evidence: named binomials, including bracketed genera
+# and Candidatus names. Placeholders and GTDB split codes are not binomials.
+NAMED_SPECIES = re.compile(
+    r"(?:Candidatus )?(?!(?:Uncultured|Unclassified|Unidentified|Unknown) )"
+    r"(?:[A-Z][a-zA-Z-]+|\[[A-Z][a-zA-Z-]+\]) "
+    r"(?!(?:sp|spp|bacterium|archaeon|symbiont|endosymbiont)$)[a-z][a-z-]+"
+)
 # These entries need ancestry to establish their level. The inventory has
 # CLADE entries beneath species; an explicitly higher rank must never use
 # this fallback, even if an upstream parent assignment is inconsistent.
@@ -321,16 +328,21 @@ class Inventory:
         by_owner: dict[str, set[str]] = defaultdict(set)
         by_cluster: dict[str, set[str]] = defaultdict(set)
         for name in self.lpsn.values():
-            if name.get("is_correct_name") != "1" or name.get("deprecated") == "1":
+            if (name.get("rank") != "SPECIES" or name.get("is_correct_name") != "1"
+                    or name.get("deprecated") == "1"):
                 continue
             for owner in split(name.get("ncbitaxon_ids", "")):
                 for cluster in split(name.get("gtdb_ids", "")):
+                    if not cluster.startswith("GTDB:s__") or not cluster.removeprefix("GTDB:s__"):
+                        continue
                     by_owner[owner].add(cluster)
                     by_cluster[cluster].add(owner)
         return by_owner, by_cluster
 
     def gtdb_identity(self, concept: Concept) -> tuple[str | None, str]:
         """Resolve at most one cluster, independently of its size or row order."""
+        if concept.rank != "SPECIES" or not NAMED_SPECIES.fullmatch(concept.label):
+            return None, ""
         tid = concept.identifier
         by_owner, by_cluster = self._gtdb_name_links
         linked = by_owner.get(tid, set())
