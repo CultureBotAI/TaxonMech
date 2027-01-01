@@ -87,7 +87,7 @@ curation_history:
 Every `GENE_OR_PROTEIN` node in `curation/causal_graphs/*.yaml` must resolve
 offline against a row in `curation/uniprot_proteins.tsv` (registered in
 `conf/sources.yaml`). `load_uniprot_proteins()` (`src/taxonmech/seed.py` lines
-425–585) enforces the exact 14-column header tuple `UNIPROT_PROTEIN_FIELDS`
+426–586) enforces the exact 14-column header tuple `UNIPROT_PROTEIN_FIELDS`
 (`src/taxonmech/seed.py` lines 64–79):
 
 | Column (`UNIPROT_PROTEIN_FIELDS`) | Required? | Format / Validation Contract (`load_uniprot_proteins`, `validate_causal_graph_proteins`, & `causal_graph_provenance_problems`) |
