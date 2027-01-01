@@ -87,8 +87,8 @@ curation_history:
 Every `GENE_OR_PROTEIN` node in `curation/causal_graphs/*.yaml` must resolve
 offline against a row in `curation/uniprot_proteins.tsv` (registered in
 `conf/sources.yaml`). `load_uniprot_proteins()` (`src/taxonmech/seed.py` lines
-369–529) enforces the exact 14-column header tuple `UNIPROT_PROTEIN_FIELDS`
-(`src/taxonmech/seed.py` lines 62–77):
+425–585) enforces the exact 14-column header tuple `UNIPROT_PROTEIN_FIELDS`
+(`src/taxonmech/seed.py` lines 64–79):
 
 | Column (`UNIPROT_PROTEIN_FIELDS`) | Required? | Format / Validation Contract (`load_uniprot_proteins`, `validate_causal_graph_proteins`, & `causal_graph_provenance_problems`) |
 |---|---|---|
@@ -110,8 +110,8 @@ offline against a row in `curation/uniprot_proteins.tsv` (registered in
 ### Species vs. Strain `strain_id` Binding Rule
 
 `CausalNode.strain_id` is an optional `GENE_OR_PROTEIN`-only slot validated by
-`validate_causal_graph_proteins()` (`src/taxonmech/seed.py` lines 906–911,
-1006–1023) and `causal_graph_provenance_problems()` (`scripts/check_provenance.py`
+`validate_causal_graph_proteins()` (`src/taxonmech/seed.py` lines 962–967,
+1062–1079) and `causal_graph_provenance_problems()` (`scripts/check_provenance.py`
 lines 234–242, 254–267):
 
 - When present, `strain_id` must match `BACDIVE_STRAIN_ID_PATTERN`

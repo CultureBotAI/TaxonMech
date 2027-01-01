@@ -2526,7 +2526,7 @@ def test_overlay_readme_documents_current_seed_line_ranges_and_reciprocal_ec_num
     assert "843–860" not in overlay_readme
     assert "803–808" not in overlay_readme
     assert "903–920" not in overlay_readme
-    assert "lines 906–911,\n1006–1023" in overlay_readme or "lines 906–911, 1006–1023" in overlay_readme
+    assert "lines 962–967,\n1062–1079" in overlay_readme or "lines 962–967, 1062–1079" in overlay_readme
 
     ec_row_lines = [
         line for line in overlay_readme.splitlines() if line.startswith("| `ec_numbers` |")
