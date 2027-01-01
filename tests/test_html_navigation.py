@@ -32,6 +32,23 @@ def test_browse_template_provides_named_keyboard_region_and_column_scopes():
     assert 'id="taxon-static-pages"' in page and 'id="taxon-dynamic-pages"' in page
 
 
+def test_taxon_details_keep_source_links_without_low_coverage_mech_searches():
+    """None of the five cross-site name searches reached 10% coverage."""
+    from scripts.render_pages import template_environment
+
+    template = template_environment().get_template("taxon-content.html")
+    record = {"identifier": "NCBITaxon:9999", "label": "Example strain A & B"}
+    page = template.render(r=record, root="", strain_page_count=0, source_path="data/taxa/example.yaml")
+    parsed = Elements()
+    parsed.feed(page)
+    assert {attrs["href"] for tag, attrs in parsed.elements if tag == "a"} == {
+        "https://www.ncbi.nlm.nih.gov/Taxonomy/Browser/wwwtax.cgi?id=9999",
+        "https://github.com/CultureBotAI/TaxonMech/blob/main/data/taxa/example.yaml",
+    }
+    assert "cross-mech" not in page
+    assert "Explore across X-Mech" not in page
+
+
 def test_both_public_shells_link_the_maintained_project_directory():
     for path in [ROOT / "pages/index.html", ROOT / "pages/browse.html", ROOT / "pages/taxon.html"]:
         assert 'href="https://culturebotai.github.io/mechs/"' in path.read_text(), path

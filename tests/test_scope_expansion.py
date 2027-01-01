@@ -105,6 +105,28 @@ def test_species_with_attested_strain_descendant_is_proposed(many_taxa, capsys):
     assert "1 BacDive strains" in core_by_id["NCBITaxon:9002"]
 
 
+def test_retired_scope_entries_name_the_successor_without_dropping_ids(many_taxa, monkeypatch, capsys):
+    inv, scope = many_taxa
+    inv.taxa["NCBITaxon:562"]["retired_into"] = "NCBITaxon:1000"
+    inv.taxa["NCBITaxon:1001"]["retired_into"] = "deleted"
+    assert propose_scope.main(["--rule", "attested", "--all"]) == 0
+    rows = csv.DictReader(StringIO(capsys.readouterr().out), delimiter="\t")
+    reasons = {row["identifier"]: row["reason"] for row in rows}
+    note = "retained as DEPRECATED (merged into NCBITaxon:1000)"
+    assert reasons["NCBITaxon:562"].endswith(note)
+    assert reasons["NCBITaxon:1001"].endswith("retained as DEPRECATED (deleted by NCBI)")
+    assert "DEPRECATED" not in reasons["NCBITaxon:1000"]
+
+    # Older scope files contain the original admission reason only.
+    monkeypatch.setattr(seed, "load_inventory", lambda: inv)
+    current_scope = seed.load_scope(scope)
+    monkeypatch.setattr(seed, "load_scope", lambda: current_scope)
+    monkeypatch.setattr(seed, "load_lockfile", dict)
+    monkeypatch.setattr(seed, "find_stale_files", lambda paths: [])
+    assert seed.main([]) == 0
+    assert f"NCBITaxon:562 {note}" in capsys.readouterr().out
+
+
 def test_scope_covers_all_attested_species_or_below(repo_root):
     with (repo_root / "data/raw/ncbitaxon_taxa.tsv").open() as handle:
         taxa = {row["taxon_id"]: row for row in csv.DictReader(handle, delimiter="\t")}
@@ -131,4 +153,10 @@ def test_scope_covers_all_attested_species_or_below(repo_root):
                     eligible.add(identifier)
                     break
                 parent = taxa[parent]["parent_id"]
-    assert set(seed.load_scope()) == eligible
+    scope = set(seed.load_scope())
+    assert scope == eligible
+    with (repo_root / "data/raw/ncbi_merged_ids.tsv").open() as handle:
+        for row in csv.DictReader(handle, delimiter="\t"):
+            old = row["old_taxon_id"]
+            if old in scope:
+                assert taxa[old]["retired_into"] == row["current_taxon_id"]

@@ -66,14 +66,32 @@ def test_propose_scope_runs_and_proposes_only_unscoped_taxa():
 
 
 def test_rendered_site_has_no_broken_local_links():
-    """Every relative href/src in the rendered site must resolve to a file in
-    the output tree."""
+    """Local links must resolve to a file or a directory with an index.html file."""
     # The render-reproduction test verifies generation separately. Audit the
     # published bytes, including every deferred record and strain page.
     from taxonmech.seed import load_scope
 
-    out = REPO_ROOT / "pages"
-    scope = set(load_scope())
+    _check_site_links(REPO_ROOT / "pages", set(load_scope()))
+
+
+def test_local_links_accept_files_and_directory_indexes(tmp_path):
+    (tmp_path / "index.html").write_text('<a href="map.html">Map</a><a href="text-map/">Text map</a>')
+    (tmp_path / "map.html").touch()
+    directory = tmp_path / "text-map"
+    directory.mkdir()
+    (directory / "index.html").touch()
+    _check_site_links(tmp_path, set())
+
+
+@pytest.mark.parametrize("target", ["missing.html", "absent/", "empty/"])
+def test_local_links_reject_missing_targets(tmp_path, target):
+    (tmp_path / "index.html").write_text(f'<a href="{target}">Missing</a>')
+    (tmp_path / "empty").mkdir()
+    with pytest.raises(AssertionError, match=re.escape(f"index.html: {target}")):
+        _check_site_links(tmp_path, set())
+
+
+def _check_site_links(out: Path, scope: set[str]) -> None:
     broken, checked, seen = [], set(), set()
 
     def check_links(html, text):
@@ -84,9 +102,11 @@ def test_rendered_site_has_no_broken_local_links():
             if url.scheme or url.netloc or not url.path:
                 continue
             key = (html.parent, url.path)
-            if key not in checked and not (html.parent / unquote(url.path)).resolve().is_file():
-                broken.append(f"{html.relative_to(out)}: {m.group(1)}")
-            checked.add(key)
+            if key not in checked:
+                target = (html.parent / unquote(url.path)).resolve()
+                if not (target.is_file() or (target.is_dir() and (target / "index.html").is_file())):
+                    broken.append(f"{html.relative_to(out)}: {m.group(1)}")
+                checked.add(key)
             if url.path.endswith("taxon.html"):
                 identifier = parse_qs(url.query).get("id", [None])[0]
                 if identifier not in scope:

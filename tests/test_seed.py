@@ -117,7 +117,7 @@ def test_build_document_is_valid_and_ordered():
         "Escherichia coli"}  # the GTDB spelling equals the label, so no synonym is added
     gtdb = next(a for a in doc["source_attestations"] if a["source"] == "GTDB")
     assert gtdb["assertion_count"] == 42
-    assert "1 further GTDB species pool" in gtdb["notes"]
+    assert gtdb["notes"] == "See 1 additional source classification in taxonomy_mappings."
     sources = [a["source"] for a in doc["source_attestations"]]
     assert sources == ["NCBITAXON", "LPSN", "GTDB", "BACDIVE", "GOLD"]
     bacdive = next(a for a in doc["source_attestations"] if a["source"] == "BACDIVE")
@@ -200,6 +200,29 @@ def test_strain_listing_retains_every_inventoried_strain():
     assert doc["strain_count"] == 207
     assert len(doc["strains"]) == 207
     assert doc["strains"][0]["is_type_strain"] is True
+
+
+def test_seed_history_counts_distinct_strains_without_rewriting_other_history():
+    inv = _inventory()
+    tid = "NCBITaxon:562"
+    # A descendant repeats a strain already filed under the species.
+    inv.strains["NCBITaxon:83333"].append(inv.strains[tid][0])
+    concept = seed.build_concepts(inv, [tid])[0]
+    reason = ("core rule: Escherichia coli, 7 sources incl. NCBI, 999 BacDive strains, "
+              "LPSN correct name with type strain, GTDB mapping")
+    concept.scope_reason = reason
+    inv.causal_graphs[tid] = [{"graph_id": "fixture"}]
+    inv.causal_graph_events[tid] = [{"changes": "Reviewed 999 BacDive strains"}]
+
+    doc = seed.build_document(concept, inv)
+    first, later = doc["curation_history"]
+    assert doc["strain_count"] == 2
+    assert first["changes"].endswith("In scope: " + reason.replace("999", "2"))
+    assert later["changes"] == "Reviewed 999 BacDive strains"
+    assert concept.scope_reason == reason
+
+    concept.scope_reason = "Manual review, 999 BacDive strains, historical sample"
+    assert seed.build_document(concept, inv)["curation_history"][0]["changes"].endswith(concept.scope_reason)
 
 
 def test_unknown_scope_identifier_is_refused():

@@ -340,6 +340,15 @@ def causal_graph_provenance_problems(repo_root: Path = REPO_ROOT) -> list[str]:
     return failures
 
 
+def provenance_summary(manifest: dict) -> str:
+    outputs = manifest["outputs"]
+    detail = [f"full extraction {manifest['kg_microbe_source']}"]
+    detail.extend(f"{row['path']} from {row['kg_microbe_source']}" for row in outputs
+                  if "kg_microbe_source" in row)
+    return (f"Verified {len(outputs)} committed inventories ({', '.join(detail)}). "
+            "ATB and StrainInfo snapshots and crosswalks verified.")
+
+
 def main() -> int:
     failures = problems()
     from taxonmech.atb import provenance_problems
@@ -362,8 +371,7 @@ def main() -> int:
         print("provenance check failed:\n  " + "\n  ".join(failures), file=sys.stderr)
         return 1
     manifest = yaml.safe_load(MANIFEST.read_text(encoding="utf-8"))
-    print(f"provenance current: {len(manifest.get('outputs', []))} committed inventories from "
-          f"{manifest.get('kg_microbe_source')}; ATB and StrainInfo snapshots and crosswalks verified")
+    print(provenance_summary(manifest))
     return 0
 
 

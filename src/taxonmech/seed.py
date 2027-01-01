@@ -35,6 +35,7 @@ import re
 import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -45,6 +46,7 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from taxonmech import atb, straininfo  # noqa: E402
 from taxonmech.curate.curation_event import record_curation_event  # noqa: E402
+from taxonmech.gtdb import gtdb_label  # noqa: E402
 from taxonmech.validation.write_validated import (  # noqa: E402
     ValidationFailedError,
     write_validated_taxon,
@@ -201,6 +203,13 @@ INFRASPECIFIC_RANKS = {
     "SEROTYPE", "SEROGROUP", "BIOTYPE", "GENOTYPE", "ISOLATE", "MORPH", "PATHOGROUP",
 }
 RECORD_RANKS = {"SPECIES"} | INFRASPECIFIC_RANKS
+# Conservative lexical evidence: named binomials, including bracketed genera
+# and Candidatus names. Placeholders and GTDB split codes are not binomials.
+NAMED_SPECIES = re.compile(
+    r"(?:Candidatus )?(?!(?:Uncultured|Unclassified|Unidentified|Unknown) )"
+    r"(?:[A-Z][a-zA-Z-]+|\[[A-Z][a-zA-Z-]+\]) "
+    r"(?!(?:sp|spp|bacterium|archaeon|symbiont|endosymbiont)$)[a-z][a-z-]+"
+)
 # These entries need ancestry to establish their level. The inventory has
 # CLADE entries beneath species; an explicitly higher rank must never use
 # this fallback, even if an upstream parent assignment is inconsistent.
@@ -268,8 +277,9 @@ def _seed_timestamp() -> str:
 
     Taken from the newest source manifest rather than now(): the corpus must be
     byte-reproducible, so a wall-clock stamp would make every re-seed a
-    corpus-wide diff. The manifest's extracted_at is the honest answer to
-    "when is this data from", and it changes only when the data does.
+    corpus-wide diff. Only full snapshot dates set this baseline. A scoped
+    refresh records its own extracted_at on the output in the raw manifest
+    and in the source catalog, without changing the corpus-wide seed date.
     """
     timestamps = [datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)]
     for manifest in (
@@ -307,6 +317,53 @@ class Inventory:
     strain_related_records: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     causal_graphs: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     causal_graph_events: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+
+    @cached_property
+    def _gtdb_owner_counts(self) -> Counter[str]:
+        counts: Counter[str] = Counter()
+        for rows in self.gtdb.values():
+            counts.update({row["gtdb_id"] for row in rows})
+        return counts
+
+    @cached_property
+    def _gtdb_name_links(self) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
+        by_owner: dict[str, set[str]] = defaultdict(set)
+        by_cluster: dict[str, set[str]] = defaultdict(set)
+        for name in self.lpsn.values():
+            if (name.get("rank") != "SPECIES" or name.get("is_correct_name") != "1"
+                    or name.get("deprecated") == "1"):
+                continue
+            for owner in split(name.get("ncbitaxon_ids", "")):
+                for cluster in split(name.get("gtdb_ids", "")):
+                    if not cluster.startswith("GTDB:s__") or not cluster.removeprefix("GTDB:s__"):
+                        continue
+                    by_owner[owner].add(cluster)
+                    by_cluster[cluster].add(owner)
+        return by_owner, by_cluster
+
+    def gtdb_identity(self, concept: Concept) -> tuple[str | None, str]:
+        """Resolve at most one cluster, independently of its size or row order."""
+        if concept.rank != "SPECIES" or not NAMED_SPECIES.fullmatch(concept.label):
+            return None, ""
+        tid = concept.identifier
+        by_owner, by_cluster = self._gtdb_name_links
+        linked = by_owner.get(tid, set())
+        if linked:
+            if len(linked) == 1:
+                cluster = next(iter(linked))
+                if by_cluster[cluster] == {tid}:
+                    return cluster, "LPSN links this GTDB species to the taxon's name."
+            return None, ""
+
+        rows = self.gtdb.get(tid, [])
+        if len(rows) == 1:
+            row = rows[0]
+            cluster = row["gtdb_id"]
+            if (row["predicate"] == "skos:closeMatch" and self._gtdb_owner_counts[cluster] == 1
+                    and cluster not in by_cluster and cluster.startswith("GTDB:s__")
+                    and gtdb_label(cluster[5:]) == gtdb_label(row["gtdb_label"]) == "s__" + concept.label):
+                return cluster, "The species names agree in a one-to-one mapping."
+        return None, ""
 
     def parent(self, tid: str) -> str:
         return (self.taxa.get(tid) or {}).get("parent_id", "")
@@ -1190,6 +1247,15 @@ def load_inventory() -> Inventory:
 # Scope
 # ---------------------------------------------------------------------------
 
+def scope_retirement(row: dict[str, str]) -> str:
+    """A retained identifier is not a current NCBI taxon."""
+    successor = row.get("retired_into")
+    if not successor:
+        return ""
+    status = "deleted by NCBI" if successor == "deleted" else f"merged into {successor}"
+    return f"retained as DEPRECATED ({status})"
+
+
 def load_scope(path: Path = SCOPE_PATH) -> dict[str, dict[str, str]]:
     """The committed corpus scope: identifier -> {added, reason}."""
     if not path.exists():
@@ -1339,25 +1405,16 @@ def build_document(concept: Concept, inv: Inventory) -> dict[str, Any]:
             other_row = inv.lpsn.get(other)
             if other_row and other_row["name"]:
                 add_syn(other_row["name"], "RELATED_SYNONYM", "LPSN", other)
-        # LPSN's own GTDB mapping is an equivalence claim about this name.
-        for gid in split(name.get("gtdb_ids", "")):
-            xrefs.add(gid)
     if nomenclature:
         doc["nomenclature"] = nomenclature
 
     # --- taxonomy mappings (GTDB) ----------------------------------------------
-    # kg-microbe emits skos:closeMatch for a 1:1 GTDB<->NCBI species mapping and
-    # skos:broadMatch whenever several GTDB species pool onto one NCBI taxon
-    # (a genome NCBI labels as this taxon that GTDB places in another species).
-    # A broadMatch is therefore a pooling signal, not an identity claim: the
-    # GTDB species that IS this taxon is the one LPSN links to its name, or a
-    # 1:1 closeMatch. Those come first and are the only ones that become
-    # xrefs or synonyms.
-    lpsn_gtdb = {g for lid in inv.lpsn_by_taxon.get(tid, [])
-                 for g in split(inv.lpsn[lid].get("gtdb_ids", ""))}
+    identity_id, identity_note = inv.gtdb_identity(concept)
+    if identity_id:
+        xrefs.add(identity_id)
     mappings = []
     for m in inv.gtdb.get(tid, []):
-        identity = m["gtdb_id"] in lpsn_gtdb or m["predicate"] == "skos:closeMatch"
+        identity = m["gtdb_id"] == identity_id
         entry: dict[str, Any] = {
             "source": "GTDB",
             "source_id": m["gtdb_id"],
@@ -1365,19 +1422,18 @@ def build_document(concept: Concept, inv: Inventory) -> dict[str, Any]:
             "mapping_predicate": m["predicate"],
             "genome_count": int(m["genome_count"]),
         }
-        if m["gtdb_id"] in lpsn_gtdb:
-            entry["notes"] = "LPSN links this GTDB species to the taxon's name."
-        elif m["predicate"] == "skos:broadMatch":
-            entry["notes"] = ("Pooled: GTDB places genomes NCBI labels as this taxon in this species, "
-                              "which also maps to other NCBI taxa (kg-microbe broadMatch).")
-        mappings.append((not identity, m["gtdb_id"] not in lpsn_gtdb, -int(m["genome_count"]),
-                         m["gtdb_id"], entry))
         if identity:
-            xrefs.add(m["gtdb_id"])
-            add_syn(m["gtdb_label"].split("__", 1)[-1].replace("_", " "), "EXACT_SYNONYM", "GTDB",
-                    m["gtdb_id"])
-    mappings.sort(key=lambda t: t[:4])
-    mappings = [t[4] for t in mappings]
+            entry["notes"] = identity_note
+        elif m["predicate"] == "skos:broadMatch":
+            entry["notes"] = "Pooled GTDB classification of genomes labelled with this NCBI taxon."
+        else:
+            entry["notes"] = "Species identity is unresolved for this mapping."
+        mappings.append(entry)
+        if identity and gtdb_label(m["gtdb_label"]) == gtdb_label(m["gtdb_id"].removeprefix("GTDB:")):
+            spelling = gtdb_label(m["gtdb_label"]).removeprefix("s__")
+            kind = "EXACT_SYNONYM" if NAMED_SPECIES.fullmatch(spelling) else "RELATED_SYNONYM"
+            add_syn(spelling, kind, "GTDB", m["gtdb_id"])
+    mappings.sort(key=lambda m: (m["source_id"] != identity_id, -m["genome_count"], m["source_id"]))
     if mappings:
         doc["taxonomy_mappings"] = mappings
 
@@ -1483,19 +1539,28 @@ def build_document(concept: Concept, inv: Inventory) -> dict[str, Any]:
         })
     if mappings:
         primary = mappings[0]
-        pooled = len(mappings) - 1
-        attestations.append({
-            "source": "GTDB",
-            "source_id": primary["source_id"],
-            "source_label": primary["source_label"],
-            "mapping_predicate": primary["mapping_predicate"],
-            # Genomes of the primary species only: the pooled species' genomes
-            # belong to other taxa and summing them would inflate the number.
-            "assertion_count": primary["genome_count"],
-            "assertion_unit": "GENOME",
-            **({"notes": f"{pooled} further GTDB species pool onto this taxon by broadMatch; "
-                          "see taxonomy_mappings."} if pooled else {}),
-        })
+        if primary["source_id"] == identity_id:
+            attestation = {
+                "source": "GTDB", "source_id": identity_id, "source_label": primary["source_label"],
+                "mapping_predicate": primary["mapping_predicate"],
+                "assertion_count": primary["genome_count"], "assertion_unit": "GENOME",
+            }
+            if len(mappings) > 1:
+                extra = len(mappings) - 1
+                noun = "classification" if extra == 1 else "classifications"
+                attestation["notes"] = f"See {extra} additional source {noun} in taxonomy_mappings."
+        else:
+            attestation = {"source": "GTDB", "source_label": "GTDB species mappings",
+                           "notes": "See taxonomy_mappings for the source clusters and their genome counts."}
+            if len(mappings) > 1:
+                # Without an identified cluster the mappings are sorted by decreasing size.
+                largest = primary["genome_count"]
+                unit = "genome" if largest == 1 else "genomes"
+                attestation["notes"] = (
+                    f"The largest of {len(mappings)} mapped GTDB clusters has {largest} {unit}. "
+                    f"See the other {len(mappings) - 1} in taxonomy_mappings."
+                )
+        attestations.append(attestation)
     if strain_rows or inv.cc_strains.get(tid):
         deposits = {c for s in strain_rows for c in split(s.get("culture_collection_ids", ""))}
         cc_only = [c for c in inv.cc_strains.get(tid, []) if c not in deposits]
@@ -1537,14 +1602,17 @@ def build_document(concept: Concept, inv: Inventory) -> dict[str, Any]:
     doc["source_attestations"] = attestations
 
     sources = sorted({a["source"] for a in attestations})
+    # Core proposals capture a count at admission. Report the current, deduplicated count.
+    reason = concept.scope_reason or "--all."
+    if reason.startswith("core rule: "):
+        reason = re.sub(r"(?<=, )[0-9]+(?= BacDive strains,)", str(doc["strain_count"]), reason)
     record_curation_event(
         doc,
         curator=SEED_CURATOR,
         action="SEEDED_FROM_SOURCES",
         changes=(
             "Seeded from data/raw/, data/atb/ and data/straininfo/ inventories; "
-            f"attested by {', '.join(sources)}. "
-            + (f"In scope: {concept.scope_reason}" if concept.scope_reason else "In scope: --all.")
+            f"attested by {', '.join(sources)}. In scope: {reason}"
         ),
         timestamp=SEED_TIMESTAMP,
     )
@@ -1712,6 +1780,9 @@ def main(argv: list[str] | None = None) -> int:
           f"({sum(1 for r in inv.taxa.values() if r.get('attested_by'))} attested)")
     print(f"  taxa in scope:         {len(concepts)}" + (" (--all)" if args.all else
           f" (from {SCOPE_PATH.relative_to(REPO_ROOT)})"))
+    for concept in concepts:
+        if note := scope_retirement(concept.row):
+            print(f"  {concept.identifier} {note}")
     print("\n=== domain ===")
     for domain, count in Counter(c.domain for c in concepts).most_common():
         print(f"  {domain:12s} {count:6d}")

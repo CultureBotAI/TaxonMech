@@ -33,6 +33,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from taxonmech.catalogue_content import FACETS, PROFILE, content_vector, static_descriptions, static_strip
 from taxonmech.claw_facets.facets import verify
 from taxonmech.corpus import REPO_ROOT, TAXA_DIR, load_records
+from taxonmech.gtdb import gtdb_label
 from taxonmech.mechanism_graph import published_graph
 
 TEMPLATES_DIR = REPO_ROOT / "src" / "taxonmech" / "templates"
@@ -99,12 +100,7 @@ def curie_url(curie: str, root: str = "") -> str | None:
     prefix, local = curie.split(":", 1)
     base = PREFIX_URL.get(prefix)
     if prefix == "GTDB":
-        # Inventory CURIEs encode the genus/epithet space as an underscore.
-        # GTDB's tree expects that space, but uppercase disambiguation suffixes
-        # such as Escherichia_A and coli_A must retain their underscores.
-        if local.startswith("s__") and " " not in local[3:]:
-            local = "s__" + re.sub(r"_(?=[a-z])", " ", local[3:], count=1)
-        local = quote(local, safe="")
+        local = quote(gtdb_label(local), safe="")
     if prefix == "gtdb.genome" and local.startswith(("RS_", "GB_")):
         local = local[3:]
     if prefix == "gold":

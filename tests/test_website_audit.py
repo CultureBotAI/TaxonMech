@@ -55,7 +55,7 @@ def test_pooled_mappings_are_not_taxon_genome_totals(audited_site):
     assert record["gtdb_mapping_count"] == 2
     assert record["gtdb_pooled_mapping_count"] == 1
     browse = (output / "browse.html").read_text()
-    assert "GTDB mappings" in browse and "1 pooled" in browse
+    assert "GTDB mappings" in browse and "1 broadMatch" in browse
     assert "514" not in browse
     detail = rendered_taxon(output, "NCBITaxon:2173")
     for retained in ("514", "194", "skos:broadMatch", "skos:closeMatch"):

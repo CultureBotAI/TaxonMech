@@ -433,6 +433,59 @@ def render_batches(rows: list[dict[str, str]]) -> str:
     return output.getvalue()
 
 
+def scope_renewal(root: Path, bundle: Path, shard: Path) -> tuple[Path, bytes]:
+    """Prove that only merger annotations outside this cohort changed the live scope."""
+    scope = root / "curation/seed_scope.tsv"
+    merges = root / "data/raw/ncbi_merged_ids.tsv"
+    review = yaml.load(bundle.read_bytes(), Loader=Loader)
+    pins = {i["path"]: i["sha256"] for i in review["source"]["inputs"] if i["role"] == "context"}
+    if pins.get(shard.as_posix()) != sha256_file(root / shard):
+        raise ValueError("scope renewal cannot change an inventory shard")
+    with (root / shard).open(encoding="utf-8", newline="") as handle:
+        targets = {r["target_id"] for r in csv.DictReader(handle, delimiter="\t")}
+
+    previous = hashlib.sha256()
+    current = hashlib.sha256()
+    additions: dict[str, str] = {}
+    marker = re.compile(rb" \xe2\x80\x94 retained as DEPRECATED \(merged into (NCBITaxon:[0-9]+)\)\n\Z")
+    with scope.open("rb") as handle:
+        for line in handle:
+            current.update(line)
+            match = marker.search(line)
+            if match:
+                tid = line.split(b"\t", 1)[0].decode()
+                if tid in targets:
+                    raise ValueError(f"scope renewal cannot change reviewed target {tid}")
+                if tid in additions:
+                    raise ValueError(f"duplicate scope renewal for {tid}")
+                additions[tid] = match[1].decode()
+                line = line[:match.start()] + b"\n"
+            previous.update(line)
+    if not additions or previous.hexdigest() != pins.get("curation/seed_scope.tsv"):
+        raise ValueError("scope renewal does not reproduce the reviewed scope")
+    with merges.open(encoding="utf-8", newline="") as handle:
+        pairs = [(r["old_taxon_id"], r["current_taxon_id"]) for r in csv.DictReader(handle, delimiter="\t")
+                 if r["old_taxon_id"] in additions]
+    if sorted(pairs) != sorted(additions.items()):
+        raise ValueError("scope renewal disagrees with the NCBI merger table")
+
+    receipt = {
+        "kind": "scope_retirement_context",
+        "review_id": bundle.parent.name,
+        "review_yaml_sha256": sha256_file(bundle),
+        "review_md_sha256": sha256_file(bundle.with_suffix(".md")),
+        "shard": shard.as_posix(),
+        "shard_sha256": pins[shard.as_posix()],
+        "reviewed_scope_sha256": previous.hexdigest(),
+        "current_scope_sha256": current.hexdigest(),
+        "retained_mergers": additions,
+    }
+    content = (json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode()
+    directory = root / "docs/structured-review-renewals" / bundle.parent.name
+    path = directory / (hashlib.sha256(content).hexdigest() + ".json")
+    return path, content
+
+
 def verify_shard_bundles(
     root: Path,
     shard_rows_by_rel: dict[str, list[dict[str, str]]],
@@ -533,6 +586,15 @@ def verify_shard_bundles(
             if (is_live_inventory_context or is_active_target_check) and (
                 inp["sha256"] != sha_cache[rel_inp]
             ):
+                if (is_live_inventory_context and rel_inp == "curation/seed_scope.tsv"
+                        and inp.get("role") == "context" and latest_rel_shard is not None):
+                    receipt, expected = scope_renewal(root, bundle_yaml, Path(latest_rel_shard))
+                    if any(p.is_symlink() for p in (receipt, receipt.parent, receipt.parent.parent)):
+                        raise ValueError("symlinked scope renewal")
+                    if receipt.is_file():
+                        if receipt.read_bytes() != expected:
+                            raise ValueError("invalid scope renewal")
+                        continue
                 raise ValueError(
                     f"bundle {bundle_yaml} has stale SHA256 for {rel_inp}"
                 )
