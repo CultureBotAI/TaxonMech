@@ -28,3 +28,44 @@ def test_output_integrity_fields_are_required():
         broken = deepcopy(_manifest())
         del broken["outputs"][0][field]
         assert any(f"missing {field}" in f for f in check_provenance.manifest_contract_problems(broken))
+
+
+def test_partial_extraction_dates_only_its_own_catalog_entry(tmp_path, monkeypatch):
+    """A new LPSN snapshot must not redate every seed event or every other source."""
+    import json
+
+    from scripts import build_source_catalog as catalog
+    from taxonmech import seed
+
+    def put(name, value):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(value))
+
+    earlier, later = "2026-09-13T17:50:44Z", "2027-01-01T10:00:00Z"
+    raw = _manifest()
+    raw["extracted_at"] = earlier
+    for row in raw["outputs"]:
+        if row["path"] == "lpsn_names.tsv":
+            row["extracted_at"] = later
+    put("data/raw/MANIFEST.yaml", raw)
+    monkeypatch.setattr(seed, "RAW_DIR", tmp_path / "data/raw")
+    monkeypatch.setattr(seed, "STRAININFO_DIR", tmp_path / "missing")
+    monkeypatch.setattr(seed, "ATB_DIR", tmp_path / "missing")
+    assert seed._seed_timestamp() == earlier
+
+    put("data/catalog/PRIMARY.json", {"sources": [], "inputs": []})
+    for name in ("bacdive", "straininfo"):
+        put(f"data/{name}/SOURCE.json", {"records": {"rows": 0}, "captured_at": earlier})
+    put("data/bvbrc/SOURCE.json", {"files": [], "census_count": 0, "captured_at": earlier})
+    put("data/seqcode/SOURCE.json", {"outputs": {}})
+    put("data/gold/SOURCE.json", {"outputs": {}})
+    put("conf/source_coverage.yaml", {})
+    monkeypatch.setattr(catalog, "ROOT", tmp_path)
+    monkeypatch.setattr(catalog, "DIRECTORY", tmp_path / "data/catalog")
+    monkeypatch.setattr(catalog, "info", lambda path, *args: {"path": path.name})
+    catalog.manifest()
+    data = json.loads((catalog.DIRECTORY / "MANIFEST.json").read_text())
+    dates = {s["id"]: s["snapshot"] for s in data["sources"]}
+    assert dates.pop("lpsn") == later
+    assert set(dates.values()) == {earlier}

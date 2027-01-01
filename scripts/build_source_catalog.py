@@ -257,7 +257,7 @@ def manifest():
             format="tsv",
             scope=scope,
             url=url,
-            snapshot=raw["extracted_at"],
+            snapshot=entry.get("extracted_at", raw["extracted_at"]),
         )
     for folder, source_name, source_file in (
         ("bacdive", "BacDive", "SOURCE.json"),

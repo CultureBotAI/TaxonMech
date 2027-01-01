@@ -277,8 +277,9 @@ def _seed_timestamp() -> str:
 
     Taken from the newest source manifest rather than now(): the corpus must be
     byte-reproducible, so a wall-clock stamp would make every re-seed a
-    corpus-wide diff. The manifest's extracted_at is the honest answer to
-    "when is this data from", and it changes only when the data does.
+    corpus-wide diff. Only full snapshot dates set this baseline. A scoped
+    refresh records its own extracted_at on the output in the raw manifest
+    and in the source catalog, without changing the corpus-wide seed date.
     """
     timestamps = [datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)]
     for manifest in (
