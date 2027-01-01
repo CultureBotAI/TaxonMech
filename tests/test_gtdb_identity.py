@@ -69,3 +69,23 @@ def test_identity_requires_a_named_species_and_species_level_evidence(rank, labe
     assert not any(x.startswith("GTDB:") for x in doc.get("xrefs", []))
     assert not any(s["source"] == "GTDB" for s in doc.get("synonyms", []))
     assert doc["taxonomy_mappings"][0]["source_label"] == "s__" + cluster
+
+
+@pytest.mark.parametrize(("cluster", "spelling", "scope"), [
+    ("Other_beta", "Other beta", "EXACT_SYNONYM"),
+    ("Other_F_beta", "Other_F beta", "RELATED_SYNONYM"),
+    ("Other_F_beta_AB", "Other_F beta_AB", "RELATED_SYNONYM"),
+    ("Other_sp12345", "Other sp12345", "RELATED_SYNONYM"),
+])
+def test_bridged_synonyms_preserve_the_source_spelling(cluster, spelling, scope):
+    doc = record([mapping(cluster)], names=[bridge(cluster)])
+    assert [s for s in doc["synonyms"] if s["source"] == "GTDB"] == [
+        {"source": "GTDB", "source_id": "GTDB:s__" + cluster,
+         "synonym_text": spelling, "synonym_type": scope}]
+
+
+def test_a_disagreeing_mapping_label_is_only_carried_verbatim():
+    row = dict(mapping(), gtdb_label="s__Other_beta")
+    doc = record([row], names=[bridge()])
+    assert not any(s["source"] == "GTDB" for s in doc.get("synonyms", []))
+    assert doc["taxonomy_mappings"][0]["source_label"] == "s__Other_beta"

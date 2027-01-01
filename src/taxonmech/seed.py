@@ -45,6 +45,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from taxonmech import atb, straininfo  # noqa: E402
+from taxonmech.gtdb import gtdb_label
 from taxonmech.curate.curation_event import record_curation_event  # noqa: E402
 from taxonmech.validation.write_validated import (  # noqa: E402
     ValidationFailedError,
@@ -358,8 +359,8 @@ class Inventory:
             row = rows[0]
             cluster = row["gtdb_id"]
             if (row["predicate"] == "skos:closeMatch" and self._gtdb_owner_counts[cluster] == 1
-                    and cluster not in by_cluster and cluster == "GTDB:s__" + concept.label.replace(" ", "_")
-                    and row["gtdb_label"] == cluster.removeprefix("GTDB:")):
+                    and cluster not in by_cluster and cluster.startswith("GTDB:s__")
+                    and gtdb_label(cluster[5:]) == gtdb_label(row["gtdb_label"]) == "s__" + concept.label):
                 return cluster, "The species names agree in a one-to-one mapping."
         return None, ""
 
@@ -1417,9 +1418,10 @@ def build_document(concept: Concept, inv: Inventory) -> dict[str, Any]:
             entry["notes"] = ("Pooled: GTDB places genomes NCBI labels as this taxon in this species, "
                               "which also maps to other NCBI taxa (kg-microbe broadMatch).")
         mappings.append(entry)
-        if identity:
-            add_syn(m["gtdb_label"].split("__", 1)[-1].replace("_", " "), "EXACT_SYNONYM", "GTDB",
-                    m["gtdb_id"])
+        if identity and gtdb_label(m["gtdb_label"]) == gtdb_label(m["gtdb_id"].removeprefix("GTDB:")):
+            spelling = gtdb_label(m["gtdb_label"]).removeprefix("s__")
+            kind = "EXACT_SYNONYM" if NAMED_SPECIES.fullmatch(spelling) else "RELATED_SYNONYM"
+            add_syn(spelling, kind, "GTDB", m["gtdb_id"])
     mappings.sort(key=lambda m: (m["source_id"] != identity_id, -m["genome_count"], m["source_id"]))
     if mappings:
         doc["taxonomy_mappings"] = mappings
