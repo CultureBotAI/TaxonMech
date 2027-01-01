@@ -45,8 +45,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from taxonmech import atb, straininfo  # noqa: E402
-from taxonmech.gtdb import gtdb_label
 from taxonmech.curate.curation_event import record_curation_event  # noqa: E402
+from taxonmech.gtdb import gtdb_label  # noqa: E402
 from taxonmech.validation.write_validated import (  # noqa: E402
     ValidationFailedError,
     write_validated_taxon,
@@ -1415,8 +1415,9 @@ def build_document(concept: Concept, inv: Inventory) -> dict[str, Any]:
         if identity:
             entry["notes"] = identity_note
         elif m["predicate"] == "skos:broadMatch":
-            entry["notes"] = ("Pooled: GTDB places genomes NCBI labels as this taxon in this species, "
-                              "which also maps to other NCBI taxa (kg-microbe broadMatch).")
+            entry["notes"] = "Pooled GTDB classification of genomes labelled with this NCBI taxon."
+        else:
+            entry["notes"] = "Species identity is unresolved for this mapping."
         mappings.append(entry)
         if identity and gtdb_label(m["gtdb_label"]) == gtdb_label(m["gtdb_id"].removeprefix("GTDB:")):
             spelling = gtdb_label(m["gtdb_label"]).removeprefix("s__")

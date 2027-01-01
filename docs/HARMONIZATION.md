@@ -121,21 +121,25 @@ chains. See [STRAININFO.md](STRAININFO.md).
 
 ## Mapping predicates
 
-The predicate on a `taxonomy_mappings` entry is the one kg-microbe emits,
-and it is worth knowing how kg-microbe assigns it: a GTDB species whose
-genomes NCBI labels with exactly one taxon gets `skos:closeMatch` to it; when
-several GTDB species carry genomes NCBI labels with the *same* taxon, every
-one of them gets `skos:broadMatch` to that taxon. So a `broadMatch` is a
-**pooling signal**, not an identity claim. *Escherichia coli* receives
-`broadMatch` edges from 51 GTDB species — *Citrobacter freundii* among them —
-because GTDB reclassified genomes that NCBI still labels E. coli.
+The record carries each source predicate, label and whole-cluster genome count
+in `taxonomy_mappings`. kg-microbe assigns `skos:closeMatch` or
+`skos:broadMatch` according to how many GTDB clusters map to the NCBI taxon.
+Either predicate can occur on a cluster with more than one NCBI owner.
 
-The record therefore ranks its mappings: first the GTDB species LPSN links to
-the taxon's name, then any 1:1 `closeMatch`, then the pooled `broadMatch`
-species by genome count. Only the first two kinds become `xrefs` and
-synonyms; pooled entries are kept, flagged in `notes`, and the `GTDB`
-attestation counts the genomes of the primary species alone. Summing the
-pooled species' genomes would credit E. coli with *Citrobacter*'s.
+Only a named NCBI species can acquire a GTDB species identity. A current,
+non-deprecated LPSN species name can link the NCBI taxon to one GTDB species
+cluster. The bridge must identify a single cluster for this owner and a single
+owner for that cluster. Without a bridge, the seeder requires a single
+`skos:closeMatch` row, a single NCBI owner across the mapping inventory,
+and agreement between the NCBI binomial, GTDB identifier and GTDB label.
+A conflicting current bridge blocks that fallback.
+
+The identified cluster supplies the GTDB cross-reference and, when a mapping
+row exists, the taxon's GTDB genome count. A supported species spelling may
+be an exact synonym. Split and provisional cluster spellings retain their
+source suffixes and can appear as related synonyms. If identity is unresolved,
+the GTDB attestation points readers to the qualified mapping rows for the
+individual cluster counts.
 
 LPSN's `close_match` to an NCBI taxon is kg-microbe's name-to-taxon mapping.
 The record keeps every LPSN name that maps to it under `nomenclature`; the one

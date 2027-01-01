@@ -3,7 +3,6 @@ import pytest
 
 from taxonmech import seed
 
-
 TAXON = "NCBITaxon:9910001"
 OTHER = "NCBITaxon:9910002"
 
@@ -21,9 +20,10 @@ def bridge(name="Sample_alpha", owner=TAXON, **changes):
 def record(rows, *, names=(), others=(), label="Sample alpha", rank="SPECIES"):
     row = {"taxon_id": TAXON, "label": label, "rank": rank}
     lpsn = {f"lpsn:{i}": name for i, name in enumerate(names, 1)}
+    owners = [lid for lid, name in lpsn.items() if TAXON in seed.split(name["ncbitaxon_ids"])]
     inv = seed.Inventory(
         taxa={TAXON: row}, gtdb={TAXON: rows, OTHER: others}, lpsn=lpsn,
-        lpsn_by_taxon={TAXON: [lid for lid, name in lpsn.items() if TAXON in seed.split(name["ncbitaxon_ids"])]},
+        lpsn_by_taxon={TAXON: owners},
         strains={}, cc_strains={}, media={}, gold={}, madin={}, bacto={})
     return seed.build_document(seed.Concept(TAXON, label, rank, "BACTERIA", row), inv)
 
@@ -94,7 +94,8 @@ def test_a_disagreeing_mapping_label_is_only_carried_verbatim():
 def detail_html(doc):
     from scripts.render_pages import template_environment
 
-    return template_environment().get_template("taxon-content.html").render(r=doc, root="", strain_page_count=0)
+    template = template_environment().get_template("taxon-content.html")
+    return template.render(r=doc, root="", strain_page_count=0)
 
 
 @pytest.mark.parametrize("names", [[], [bridge("Third_gamma")]])
@@ -117,3 +118,22 @@ def test_identified_cluster_with_zero_genomes_keeps_its_count():
     attestation = next(a for a in doc["source_attestations"] if a["source"] == "GTDB")
     assert attestation["source_id"] == mapping()["gtdb_id"]
     assert (attestation["assertion_count"], attestation["assertion_unit"]) == (0, "GENOME")
+
+
+@pytest.mark.parametrize("shared", [False, True], ids=["singleton", "shared"])
+def test_pooled_wording_describes_the_row_without_inferring_another_owner(shared):
+    pooled = mapping("Other_beta", "skos:broadMatch")
+    doc = record([pooled], others=[pooled] if shared else [])
+    row = doc["taxonomy_mappings"][0]
+    assert row["mapping_predicate"] == "skos:broadMatch"
+    assert "Pooled" in row["notes"]
+    assert "other NCBI taxa" not in row["notes"]
+    assert row["notes"] in detail_html(doc)
+
+
+def test_page_distinguishes_an_identity_from_a_classification_only_close_match():
+    row = mapping("Other_beta")
+    uncertain = record([row])
+    identified = record([row], names=[bridge("Other_beta")])
+    assert "Species identity is unresolved" in detail_html(uncertain)
+    assert "LPSN links this GTDB species" in detail_html(identified)
