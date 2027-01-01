@@ -1545,10 +1545,20 @@ def build_document(concept: Concept, inv: Inventory) -> dict[str, Any]:
                 "assertion_count": primary["genome_count"], "assertion_unit": "GENOME",
             }
             if len(mappings) > 1:
-                attestation["notes"] = "See taxonomy_mappings for the additional source classifications."
+                extra = len(mappings) - 1
+                noun = "classification" if extra == 1 else "classifications"
+                attestation["notes"] = f"See {extra} additional source {noun} in taxonomy_mappings."
         else:
             attestation = {"source": "GTDB", "source_label": "GTDB species mappings",
                            "notes": "See taxonomy_mappings for the source clusters and their genome counts."}
+            if len(mappings) > 1:
+                # Without an identified cluster the mappings are sorted by decreasing size.
+                largest = primary["genome_count"]
+                unit = "genome" if largest == 1 else "genomes"
+                attestation["notes"] = (
+                    f"The largest of {len(mappings)} mapped GTDB clusters has {largest} {unit}. "
+                    f"See the other {len(mappings) - 1} in taxonomy_mappings."
+                )
         attestations.append(attestation)
     if strain_rows or inv.cc_strains.get(tid):
         deposits = {c for s in strain_rows for c in split(s.get("culture_collection_ids", ""))}

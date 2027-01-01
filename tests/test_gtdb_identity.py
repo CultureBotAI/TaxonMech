@@ -108,7 +108,9 @@ def test_mapping_only_clusters_never_supply_a_taxon_genome_count(names):
     html = detail_html(doc)
     source_table = html.split("<h2>Source attestations</h2>")[1].split("</table>")[0]
     mapping_table = html.split("<h2>Taxonomy mappings</h2>")[1].split("</table>")[0]
-    assert "1691" not in source_table and ">42<" not in source_table
+    note = "The largest of 2 mapped GTDB clusters has 1691 genomes. See the other 1 in taxonomy_mappings."
+    assert note in source_table and source_table.count("1691") == 1
+    assert ">42<" not in source_table
     assert "1691" in mapping_table and ">42<" in mapping_table
     assert "Genomes in source cluster" in mapping_table
 
@@ -137,3 +139,25 @@ def test_page_distinguishes_an_identity_from_a_classification_only_close_match()
     identified = record([row], names=[bridge("Other_beta")])
     assert "Species identity is unresolved" in detail_html(uncertain)
     assert "LPSN links this GTDB species" in detail_html(identified)
+
+
+def test_unresolved_summary_counts_clusters_without_attesting_the_largest():
+    rows = [mapping(f"Example_sp{i}", "skos:broadMatch", 1) for i in range(298)]
+    rows.append(mapping("Other_beta", "skos:broadMatch", 49))
+    doc = record(rows)
+    att = next(a for a in doc["source_attestations"] if a["source"] == "GTDB")
+    assert att["notes"] == (
+        "The largest of 299 mapped GTDB clusters has 49 genomes. "
+        "See the other 298 in taxonomy_mappings."
+    )
+    assert "assertion_count" not in att and "assertion_unit" not in att
+    assert att["notes"] in detail_html(doc)
+
+
+def test_identified_summary_counts_only_the_additional_classifications():
+    rows = [mapping("Other_beta", "skos:broadMatch", 99),
+            mapping(count=6), mapping("Third_gamma", "skos:broadMatch", 1)]
+    doc = record(rows, names=[bridge()])
+    att = next(a for a in doc["source_attestations"] if a["source"] == "GTDB")
+    assert att["assertion_count"] == 6
+    assert att["notes"] == "See 2 additional source classifications in taxonomy_mappings."

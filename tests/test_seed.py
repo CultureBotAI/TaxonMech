@@ -117,7 +117,7 @@ def test_build_document_is_valid_and_ordered():
         "Escherichia coli"}  # the GTDB spelling equals the label, so no synonym is added
     gtdb = next(a for a in doc["source_attestations"] if a["source"] == "GTDB")
     assert gtdb["assertion_count"] == 42
-    assert "additional source classifications" in gtdb["notes"]
+    assert gtdb["notes"] == "See 1 additional source classification in taxonomy_mappings."
     sources = [a["source"] for a in doc["source_attestations"]]
     assert sources == ["NCBITAXON", "LPSN", "GTDB", "BACDIVE", "GOLD"]
     bacdive = next(a for a in doc["source_attestations"] if a["source"] == "BACDIVE")
