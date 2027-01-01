@@ -1582,14 +1582,17 @@ def build_document(concept: Concept, inv: Inventory) -> dict[str, Any]:
     doc["source_attestations"] = attestations
 
     sources = sorted({a["source"] for a in attestations})
+    # Core proposals capture a count at admission. Report the current, deduplicated count.
+    reason = concept.scope_reason or "--all."
+    if reason.startswith("core rule: "):
+        reason = re.sub(r"(?<=, )[0-9]+(?= BacDive strains,)", str(doc["strain_count"]), reason)
     record_curation_event(
         doc,
         curator=SEED_CURATOR,
         action="SEEDED_FROM_SOURCES",
         changes=(
             "Seeded from data/raw/, data/atb/ and data/straininfo/ inventories; "
-            f"attested by {', '.join(sources)}. "
-            + (f"In scope: {concept.scope_reason}" if concept.scope_reason else "In scope: --all.")
+            f"attested by {', '.join(sources)}. In scope: {reason}"
         ),
         timestamp=SEED_TIMESTAMP,
     )
