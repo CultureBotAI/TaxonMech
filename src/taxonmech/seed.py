@@ -1246,6 +1246,15 @@ def load_inventory() -> Inventory:
 # Scope
 # ---------------------------------------------------------------------------
 
+def scope_retirement(row: dict[str, str]) -> str:
+    """A retained identifier is not a current NCBI taxon."""
+    successor = row.get("retired_into")
+    if not successor:
+        return ""
+    status = "deleted by NCBI" if successor == "deleted" else f"merged into {successor}"
+    return f"retained as DEPRECATED ({status})"
+
+
 def load_scope(path: Path = SCOPE_PATH) -> dict[str, dict[str, str]]:
     """The committed corpus scope: identifier -> {added, reason}."""
     if not path.exists():
@@ -1760,6 +1769,9 @@ def main(argv: list[str] | None = None) -> int:
           f"({sum(1 for r in inv.taxa.values() if r.get('attested_by'))} attested)")
     print(f"  taxa in scope:         {len(concepts)}" + (" (--all)" if args.all else
           f" (from {SCOPE_PATH.relative_to(REPO_ROOT)})"))
+    for concept in concepts:
+        if note := scope_retirement(concept.row):
+            print(f"  {concept.identifier} {note}")
     print("\n=== domain ===")
     for domain, count in Counter(c.domain for c in concepts).most_common():
         print(f"  {domain:12s} {count:6d}")

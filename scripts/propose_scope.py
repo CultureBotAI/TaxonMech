@@ -30,7 +30,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from taxonmech.seed import SCOPE_PATH, load_inventory, load_scope, split  # noqa: E402
+from taxonmech.seed import SCOPE_PATH, load_inventory, load_scope, scope_retirement, split  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -109,6 +109,8 @@ def main(argv: list[str] | None = None) -> int:
             )
         else:
             reason = f"{args.rule} rule: {label}, {n_sources} sources incl. NCBI"
+        if note := scope_retirement(inv.taxa[tid]):
+            reason += f" — {note}"
         print(f"{tid}\t{args.date}\t{reason}")
     print(f"{len(selected)} of {len(candidates)} candidates proposed", file=sys.stderr)
     return 0
