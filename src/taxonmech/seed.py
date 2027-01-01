@@ -35,6 +35,7 @@ import re
 import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -307,6 +308,48 @@ class Inventory:
     strain_related_records: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     causal_graphs: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     causal_graph_events: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+
+    @cached_property
+    def _gtdb_owner_counts(self) -> Counter[str]:
+        counts: Counter[str] = Counter()
+        for rows in self.gtdb.values():
+            counts.update({row["gtdb_id"] for row in rows})
+        return counts
+
+    @cached_property
+    def _gtdb_name_links(self) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
+        by_owner: dict[str, set[str]] = defaultdict(set)
+        by_cluster: dict[str, set[str]] = defaultdict(set)
+        for name in self.lpsn.values():
+            if name.get("is_correct_name") != "1" or name.get("deprecated") == "1":
+                continue
+            for owner in split(name.get("ncbitaxon_ids", "")):
+                for cluster in split(name.get("gtdb_ids", "")):
+                    by_owner[owner].add(cluster)
+                    by_cluster[cluster].add(owner)
+        return by_owner, by_cluster
+
+    def gtdb_identity(self, concept: Concept) -> tuple[str | None, str]:
+        """Resolve at most one cluster, independently of its size or row order."""
+        tid = concept.identifier
+        by_owner, by_cluster = self._gtdb_name_links
+        linked = by_owner.get(tid, set())
+        if linked:
+            if len(linked) == 1:
+                cluster = next(iter(linked))
+                if by_cluster[cluster] == {tid}:
+                    return cluster, "LPSN links this GTDB species to the taxon's name."
+            return None, ""
+
+        rows = self.gtdb.get(tid, [])
+        if len(rows) == 1:
+            row = rows[0]
+            cluster = row["gtdb_id"]
+            if (row["predicate"] == "skos:closeMatch" and self._gtdb_owner_counts[cluster] == 1
+                    and cluster not in by_cluster and cluster == "GTDB:s__" + concept.label.replace(" ", "_")
+                    and row["gtdb_label"] == cluster.removeprefix("GTDB:")):
+                return cluster, "The species names agree in a one-to-one mapping."
+        return None, ""
 
     def parent(self, tid: str) -> str:
         return (self.taxa.get(tid) or {}).get("parent_id", "")
@@ -1339,25 +1382,16 @@ def build_document(concept: Concept, inv: Inventory) -> dict[str, Any]:
             other_row = inv.lpsn.get(other)
             if other_row and other_row["name"]:
                 add_syn(other_row["name"], "RELATED_SYNONYM", "LPSN", other)
-        # LPSN's own GTDB mapping is an equivalence claim about this name.
-        for gid in split(name.get("gtdb_ids", "")):
-            xrefs.add(gid)
     if nomenclature:
         doc["nomenclature"] = nomenclature
 
     # --- taxonomy mappings (GTDB) ----------------------------------------------
-    # kg-microbe emits skos:closeMatch for a 1:1 GTDB<->NCBI species mapping and
-    # skos:broadMatch whenever several GTDB species pool onto one NCBI taxon
-    # (a genome NCBI labels as this taxon that GTDB places in another species).
-    # A broadMatch is therefore a pooling signal, not an identity claim: the
-    # GTDB species that IS this taxon is the one LPSN links to its name, or a
-    # 1:1 closeMatch. Those come first and are the only ones that become
-    # xrefs or synonyms.
-    lpsn_gtdb = {g for lid in inv.lpsn_by_taxon.get(tid, [])
-                 for g in split(inv.lpsn[lid].get("gtdb_ids", ""))}
+    identity_id, identity_note = inv.gtdb_identity(concept)
+    if identity_id:
+        xrefs.add(identity_id)
     mappings = []
     for m in inv.gtdb.get(tid, []):
-        identity = m["gtdb_id"] in lpsn_gtdb or m["predicate"] == "skos:closeMatch"
+        identity = m["gtdb_id"] == identity_id
         entry: dict[str, Any] = {
             "source": "GTDB",
             "source_id": m["gtdb_id"],
@@ -1365,19 +1399,16 @@ def build_document(concept: Concept, inv: Inventory) -> dict[str, Any]:
             "mapping_predicate": m["predicate"],
             "genome_count": int(m["genome_count"]),
         }
-        if m["gtdb_id"] in lpsn_gtdb:
-            entry["notes"] = "LPSN links this GTDB species to the taxon's name."
+        if identity:
+            entry["notes"] = identity_note
         elif m["predicate"] == "skos:broadMatch":
             entry["notes"] = ("Pooled: GTDB places genomes NCBI labels as this taxon in this species, "
                               "which also maps to other NCBI taxa (kg-microbe broadMatch).")
-        mappings.append((not identity, m["gtdb_id"] not in lpsn_gtdb, -int(m["genome_count"]),
-                         m["gtdb_id"], entry))
+        mappings.append(entry)
         if identity:
-            xrefs.add(m["gtdb_id"])
             add_syn(m["gtdb_label"].split("__", 1)[-1].replace("_", " "), "EXACT_SYNONYM", "GTDB",
                     m["gtdb_id"])
-    mappings.sort(key=lambda t: t[:4])
-    mappings = [t[4] for t in mappings]
+    mappings.sort(key=lambda m: (m["source_id"] != identity_id, -m["genome_count"], m["source_id"]))
     if mappings:
         doc["taxonomy_mappings"] = mappings
 
