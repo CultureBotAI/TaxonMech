@@ -15,6 +15,7 @@ Sources read under the kg-microbe checkout:
 * ``data/transformed/lpsn/{nodes,edges}.tsv`` — LPSN names with authority and
   rank, ``close_match`` to NCBI taxa, GTDB species and type-strain deposits,
   ``same_as`` to synonymous names.
+* ``data/raw/lpsn_gss.csv`` — original deposit numbers for those LPSN edges.
 * ``data/transformed/lpsn_api/{nodes,edges}.tsv`` — nomenclatural status,
   cited publications and INSDC sequence accessions per name.
 * ``data/transformed/bacdive/{nodes,edges}.tsv`` — legacy source LPSN links;
@@ -98,6 +99,7 @@ DOMAIN_ROOTS = {
 ATTESTING_SOURCES = ("ncbitaxon", "gtdb", "bacdive", "lpsn", "mediadive", "gold", "madin_etal", "bactotraits")
 
 _STRAIN_NAME = re.compile(r"^bacdive_(?P<id>\d+) (?:as (?P<designation>.+?) of|strain of) NCBITaxon:\d+$")
+_LPSN_GSS = "data/raw/lpsn_gss.csv"
 _LPSN_URL_RANK = re.compile(r"^https://lpsn\.dsmz\.de/(?P<rank>[a-z]+)/")
 _ASSEMBLY_ACCESSION = re.compile(r"GC[AF]_[0-9]{9}(?:\.[1-9][0-9]*)?")
 LINK_EVIDENCE_FIELDS = [
@@ -461,6 +463,36 @@ def extract_taxon_trait_edges(path: Path, source: str) -> list[dict[str, str]]:
     ]
 
 
+def _restore_lpsn_deposit_numbers(path: Path, names: dict[str, dict[str, Any]]) -> None:
+    """Recover decimals lost by kg-microbe's LPSN culture-code tokenizer.
+
+    Use only complete deposits in the original GSS row for the same LPSN
+    record and an existing KGX edge. A short number may itself be listed,
+    or several distinct dotted numbers may have collapsed to one edge.
+    """
+    pending = {lid for lid, name in names.items() if name["type_strain_ids"]}
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        for row in csv.DictReader(handle):
+            lid = f"lpsn:{row['record_no']}"
+            if lid not in pending:
+                continue
+            pending.remove(lid)
+            ids = names[lid]["type_strain_ids"]
+            full: dict[str, set[str]] = defaultdict(set)
+            for token in re.split(r"[=;,]", row["nomenclatural_type"]):
+                match = re.fullmatch(r"([A-Z]+)[ :\-]([0-9]+)((?:\.[0-9]+)*)", token.strip())
+                if match:
+                    collection, number, suffix = match.groups()
+                    short = f"kgmicrobe.strain:{collection}-{number}"
+                    if short in ids:
+                        full[short].add(short + suffix)
+            for short, deposits in full.items():
+                ids.remove(short)
+                ids.update(deposits)
+    if pending:
+        raise ValueError(f"LPSN GSS missing type-strain source row for {min(pending)}")
+
+
 def extract_lpsn(kgm: Path) -> dict[str, dict[str, Any]]:
     names: dict[str, dict[str, Any]] = {}
     for row in read_tsv(kgm / "data/transformed/lpsn/nodes.tsv"):
@@ -510,6 +542,7 @@ def extract_lpsn(kgm: Path) -> dict[str, dict[str, Any]]:
             entry["synonym_of"].add(obj)
             if obj in names:
                 names[obj]["synonyms"].add(subject)
+    _restore_lpsn_deposit_numbers(kgm / _LPSN_GSS, names)
     # The API transform adds status, publications and sequence accessions.
     api_nodes = kgm / "data/transformed/lpsn_api/nodes.tsv"
     api_edges = kgm / "data/transformed/lpsn_api/edges.tsv"
@@ -643,6 +676,7 @@ INPUTS = [
     "data/transformed/gtdb/edges.tsv",
     "data/transformed/lpsn/nodes.tsv",
     "data/transformed/lpsn/edges.tsv",
+    _LPSN_GSS,
     "data/transformed/lpsn_api/nodes.tsv",
     "data/transformed/lpsn_api/edges.tsv",
     "data/transformed/bacdive/nodes.tsv",
