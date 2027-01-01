@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import pickle
 import sqlite3
-import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -25,8 +24,17 @@ class DiskRecords(Sequence):
     """
 
     def __init__(self, paths: list[Path]):
-        self._directory = tempfile.TemporaryDirectory(prefix="taxonmech-records-")
-        self._db = sqlite3.connect(str(Path(self._directory.name) / "records.sqlite"))
+        # An empty filename gives SQLite a private temporary database that can
+        # spill to disk. On Unix the file is unlinked while open, so even an
+        # abrupt exit leaves no named index or directory for a peer to clean up.
+        self._db = sqlite3.connect("")
+        try:
+            self._build_index(paths)
+        except BaseException:
+            self._db.close()
+            raise
+
+    def _build_index(self, paths: list[Path]) -> None:
         self._db.execute(
             "CREATE TABLE records (position INTEGER PRIMARY KEY, path TEXT, taxid INTEGER, document BLOB)"
         )
@@ -69,7 +77,6 @@ class DiskRecords(Sequence):
 
     def close(self):
         self._db.close()
-        self._directory.cleanup()
 
 
 def load_records(root: Path = TAXA_DIR) -> Sequence[tuple[Path, dict]]:

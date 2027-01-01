@@ -2,6 +2,11 @@
 
 import csv
 import json
+import os
+import sqlite3
+import tempfile
+from contextlib import closing
+from unittest.mock import patch
 
 import pytest
 import yaml
@@ -62,6 +67,31 @@ def test_disk_corpus_preserves_order_fresh_objects_and_independent_iterations(tm
             records[3]
     finally:
         records.close()
+
+
+def test_disk_corpus_uses_private_temporary_database_without_sweeping_peers(tmp_path, monkeypatch):
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    peer = tmp_path / "taxonmech-records-peer"
+    peer.mkdir()
+    index = peer / "records.sqlite"
+    index.write_bytes(b"still open")
+    os.utime(peer, (1, 1))
+    with index.open("rb") as held, patch.object(sqlite3, "connect", wraps=sqlite3.connect) as connect:
+        with closing(DiskRecords([])):
+            # Check while live, before any close/finalizer could clean up.
+            assert list(tmp_path.iterdir()) == [peer]
+            # An empty filename allows disk spill. ":memory:" would not.
+            connect.assert_called_once_with("")
+        assert index.read_bytes() == held.read() == b"still open"
+
+
+def test_disk_corpus_closes_database_on_failed_load(tmp_path, monkeypatch):
+    with closing(sqlite3.connect("")) as db:
+        monkeypatch.setattr(sqlite3, "connect", lambda _filename: db)
+        with pytest.raises(FileNotFoundError):
+            DiskRecords([tmp_path / "missing.yaml"])
+        with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+            db.execute("SELECT 1")
 
 
 def bacdive_record(number=1):
