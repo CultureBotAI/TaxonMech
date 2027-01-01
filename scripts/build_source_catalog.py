@@ -2,7 +2,7 @@
 """Retain complete primary catalogs and publish an auditable source census.
 
 --project captures local pinned primary files into compact committed catalogs.
-Run without it after inventory/StrainInfo regeneration to refresh the manifest.
+Run without arguments to refresh the manifest, or use --check for a read-only comparison.
 """
 
 from __future__ import annotations
@@ -176,7 +176,7 @@ def project():
     )
 
 
-def manifest():
+def manifest_bytes() -> bytes:
     primary = json.loads((DIRECTORY / "PRIMARY.json").read_text())
     sources = list(primary["sources"])
     inputs = [*primary["inputs"], info(DIRECTORY / "PRIMARY.json"), info(ROOT / "conf/source_coverage.yaml")]
@@ -320,15 +320,27 @@ def manifest():
         "interpretation": "Catalog inclusion preserves source assertions and does not establish equivalence."
         " Complete refers to each named pinned snapshot, not every organism or database on the Internet.",
     }
-    (DIRECTORY / "MANIFEST.json").write_text(json.dumps(value, sort_keys=True, indent=2) + "\n")
-    print({item["id"]: item["rows"] for item in sources})
+    return (json.dumps(value, sort_keys=True, indent=2) + "\n").encode()
+
+
+def manifest(*, check=False):
+    path = DIRECTORY / "MANIFEST.json"
+    data = manifest_bytes()
+    if check:
+        if path.read_bytes() != data:
+            raise SystemExit("data/catalog/MANIFEST.json differs from the source catalog")
+    else:
+        path.write_bytes(data)
+    print({item["id"]: item["rows"] for item in json.loads(data)["sources"]})
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--project", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--project", action="store_true")
+    mode.add_argument("--check", action="store_true", help="compare the catalog without writing it")
     args = parser.parse_args()
-    project() if args.project else manifest()
+    project() if args.project else manifest(check=args.check)
 
 
 if __name__ == "__main__":

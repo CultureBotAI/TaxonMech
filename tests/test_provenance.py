@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 
+import pytest
 import yaml
 
 from scripts import check_provenance
@@ -69,3 +70,26 @@ def test_partial_extraction_dates_only_its_own_catalog_entry(tmp_path, monkeypat
     dates = {s["id"]: s["snapshot"] for s in data["sources"]}
     assert dates.pop("lpsn") == later
     assert set(dates.values()) == {earlier}
+
+    # A drift check must leave the file alone even when the comparison fails.
+    target = catalog.DIRECTORY / "MANIFEST.json"
+    expected = target.read_bytes()
+    target.write_bytes(b"stale\n")
+    with pytest.raises(SystemExit, match="MANIFEST.json"):
+        catalog.manifest(check=True)
+    assert target.read_bytes() == b"stale\n"
+    target.write_bytes(expected)
+    monkeypatch.setattr(type(target), "write_bytes", lambda *args: pytest.fail("check wrote catalog"))
+    catalog.manifest(check=True)
+    assert target.read_bytes() == expected
+
+
+def test_provenance_summary_distinguishes_an_independent_refresh():
+    manifest = {
+        "kg_microbe_source": "original",
+        "outputs": [{"path": "first.tsv"}, {"path": "second.tsv", "kg_microbe_source": "later"}],
+    }
+    label = check_provenance.provenance_summary(manifest)
+    assert "2 committed inventories" in label
+    assert "2 committed inventories from original" not in label
+    assert "original" in label and "second.tsv" in label and "later" in label
