@@ -30,6 +30,13 @@ workbook at `data/source_snapshots/goldData.xlsx`, or a `GOLD_WORKBOOK` /
 committed inventories suffice for seeding and QC. See
 [docs/STRAIN_GENOMES.md](../STRAIN_GENOMES.md) for source provenance.
 
+Both `just extract-inventory-dry` and `just extract-inventory` require
+`data/raw/lpsn_gss.csv` in the configured kg-microbe checkout. Use the
+same raw LPSN snapshot that produced `data/transformed/lpsn/{nodes,edges}.tsv`.
+The extractor uses the original type-strain numbers to restore decimal
+suffixes. A matching record number or a hash in the new manifest cannot
+establish that the two inputs came from the same snapshot.
+
 ## GOLD
 
 GOLD genome links must follow primary organism, sequencing-project and

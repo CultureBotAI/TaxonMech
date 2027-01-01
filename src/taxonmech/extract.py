@@ -463,34 +463,74 @@ def extract_taxon_trait_edges(path: Path, source: str) -> list[dict[str, str]]:
     ]
 
 
-def _restore_lpsn_deposit_numbers(path: Path, names: dict[str, dict[str, Any]]) -> None:
-    """Recover decimals lost by kg-microbe's LPSN culture-code tokenizer.
+def _lpsn_type_tokens(value: str) -> frozenset[str]:
+    """Ignore only spacing and list order when comparing deposit declarations."""
+    tokens = set()
+    for part in re.split(r"[=;,]", value):
+        token = " ".join(part.split())
+        if token:
+            tokens.add(re.sub(r"^([A-Z]+) ?([:-]) ?(?=[0-9])", r"\1\2", token))
+    return frozenset(tokens)
 
-    Use only complete deposits in the original GSS row for the same LPSN
-    record and an existing KGX edge. A short number may itself be listed,
-    or several distinct dotted numbers may have collapsed to one edge.
-    """
-    pending = {lid for lid, name in names.items() if name["type_strain_ids"]}
+
+def _read_lpsn_types(path: Path, required: set[str]) -> dict[str, frozenset[str]]:
+    """Validate the entire GSS snapshot before changing any KGX deposits."""
+    types: dict[str, frozenset[str]] = {}
+    first_row: dict[str, int] = {}
     with path.open(newline="", encoding="utf-8-sig") as handle:
-        for row in csv.DictReader(handle):
-            lid = f"lpsn:{row['record_no']}"
-            if lid not in pending:
-                continue
-            pending.remove(lid)
-            ids = names[lid]["type_strain_ids"]
-            full: dict[str, set[str]] = defaultdict(set)
-            for token in re.split(r"[=;,]", row["nomenclatural_type"]):
-                match = re.fullmatch(r"([A-Z]+)[ :\-]([0-9]+)((?:\.[0-9]+)*)", token.strip())
-                if match:
-                    collection, number, suffix = match.groups()
-                    short = f"kgmicrobe.strain:{collection}-{number}"
-                    if short in ids:
-                        full[short].add(short + suffix)
-            for short, deposits in full.items():
-                ids.remove(short)
-                ids.update(deposits)
-    if pending:
-        raise ValueError(f"LPSN GSS missing type-strain source row for {min(pending)}")
+        reader = csv.reader(handle, strict=True)
+        try:
+            header = [field.strip() for field in next(reader, [])]
+            for field in ("record_no", "nomenclatural_type"):
+                if header.count(field) != 1:
+                    raise ValueError(f"{path}:1: expected exactly one {field} header")
+            number, material = header.index("record_no"), header.index("nomenclatural_type")
+            for row in reader:
+                where = f"{path}:{reader.line_num}"
+                if len(row) != len(header):
+                    raise ValueError(f"{where}: expected {len(header)} fields, got {len(row)}")
+                record = row[number].strip()
+                if not record:
+                    raise ValueError(f"{where}: empty record_no")
+                lid = f"lpsn:{record}"
+                tokens = _lpsn_type_tokens(row[material])
+                if lid in types and tokens != types[lid]:
+                    raise ValueError(
+                        f"{where}: conflicting nomenclatural_type for {lid} (first row {first_row[lid]})"
+                    )
+                first_row.setdefault(lid, reader.line_num)
+                types[lid] = tokens
+        except csv.Error as exc:
+            raise ValueError(f"{path}:{reader.line_num}: invalid GSS CSV: {exc}") from exc
+
+    missing = required - types.keys()
+    if missing:
+        raise ValueError(f"{path}:{reader.line_num}: end of file without source row for {min(missing)}")
+    return types
+
+
+def _restore_lpsn_deposit_numbers(path: Path, names: dict[str, dict[str, Any]]) -> None:
+    """Expand a KGX stem only when its LPSN row gives one unambiguous decimal."""
+    required = {lid for lid, name in names.items() if name["type_strain_ids"]}
+    types = _read_lpsn_types(path, required)
+    for lid in required:
+        ids = names[lid]["type_strain_ids"]
+        suffixes: dict[str, set[str]] = defaultdict(set)
+        for token in types[lid]:
+            # Include bare stems and unparseable tails in the ambiguity check.
+            # Filtering them out first could make a different suffix look unique.
+            match = re.fullmatch(r"([A-Z]+)[ :-]([0-9]+)(.*)", token)
+            if match:
+                collection, number, tail = match.groups()
+                stem = f"kgmicrobe.strain:{collection}-{number}"
+                if stem in ids:
+                    suffixes[stem].add(tail)
+        for stem, tails in suffixes.items():
+            if len(tails) == 1:
+                (tail,) = tails
+                if re.fullmatch(r"(?:\.[0-9]+)+", tail):
+                    ids.remove(stem)
+                    ids.add(stem + tail)
 
 
 def extract_lpsn(kgm: Path) -> dict[str, dict[str, Any]]:
