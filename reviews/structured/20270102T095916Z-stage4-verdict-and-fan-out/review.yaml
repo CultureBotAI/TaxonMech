@@ -14,9 +14,10 @@ skill: TaxonMech structured review corrections (docs/record-reviews.md)
 completion: completed
 verdict: not_assessed
 scientific_review: false
-summary: 'Of 602,165 structured records, 95,766 had the needs_curation verdict across
-  all causes. The Stage 4 finding reports 74,325 records in the GTDB closeMatch fan-out
-  subset. Neither number measures every possible promotion under #63 or #124.'
+summary: 'GTDB closeMatch fan-out affected 74,325 of 626,048 records across the legacy
+  and structured inventories. Across all causes, 95,766 of 602,165 structured records
+  had the needs_curation verdict. The two groups share 73,369 records. These counts
+  do not measure all promotions under #63 or #124.'
 source:
   git_revision: cc20777066b11ca99827c4aa616a99cbcb8eada7
   state: working_tree
@@ -60,9 +61,11 @@ checks:
   name: Compare the archived statements with their supporting evidence
   required: true
   status: passed
-  summary: Compared the verdict breakdown in corpus-review-inventories with the detailed
-    gtdb-closematch-exact-promotion finding. The four verdict counts sum to the structured
-    inventory total.
+  summary: Verified all 17 input hashes for this recount against the November review.
+    Grouped skos:closeMatch pairs by GTDB cluster and kept clusters with more than
+    one distinct NCBI taxon. Excluded pairs supported by LPSN, counted distinct target
+    IDs in the legacy inventory and 14 structured shards, then compared those IDs
+    with all structured needs_curation verdicts.
   target_ids:
   - review:20261115T041700Z-cycle12-stage4-corpus-record-review
   evidence_ids:
@@ -83,9 +86,11 @@ assessments:
   topic: Cycle 12 Stage 4
   area: quantity
   outcome: supported
-  summary: Use 95,766 only for the total across verdict causes. The 74,325 fan-out
-    cases are a subset. The total affected by the broader promotion rule is not established
-    here. This is historical reporting and leaves the seeder findings open as recorded.
+  summary: GTDB closeMatch fan-out affected 74,325 of 626,048 records across the legacy
+    and structured inventories. Across all causes, 95,766 of 602,165 structured records
+    had the needs_curation verdict. The two groups share 73,369 records. Of the other
+    956 fan-out records, 723 were legacy records, 211 passed with limitations and
+    22 passed. The broader seeder findings remain open.
   target_ids:
   - review:20261115T041700Z-cycle12-stage4-corpus-record-review
   evidence_ids:
@@ -100,12 +105,20 @@ assessments:
   - name: gtdb_closematch_fan_out_records
     value: 74325
     unit: records
-    definition: Fan-out subset reported in the historical GTDB finding.
-    denominator: 602165
+    definition: Distinct records in either inventory with a closeMatch to a GTDB cluster
+      shared by multiple NCBI taxa, excluding pairs also linked by LPSN.
+    denominator: 626048
+  - name: gtdb_fan_out_with_structured_needs_curation_records
+    value: 73369
+    unit: records
+    definition: Fan-out records that also have a structured needs_curation verdict,
+      regardless of cause.
+    denominator: 74325
 findings: []
 actions: []
 limitations:
-- The figures are historical. No new inventory or seeder census was run.
+- The recount uses the historical files pinned by the November review. It does not
+  measure all promotions by the seeder.
 - Only the stated reporting scope was examined. Literature support was not reassessed.
   The original verdicts, completion states and finding dispositions stand.
 related_reviews:

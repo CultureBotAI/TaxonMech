@@ -1638,10 +1638,10 @@ evidence:
     SHA-256, two ASCII spaces, the repository-relative path and LF. Hash the concatenation
     with SHA-256, including the last LF and no header.
   summary: 'The tables supply source identifiers, labels and mappings for the exemplar
-    review. Of 602,165 structured records, 95,766 had the needs_curation verdict across
-    all causes. The Stage 4 finding reports 74,325 records in the GTDB closeMatch
-    fan-out subset. Neither number measures every possible promotion under #63 or
-    #124.'
+    review. GTDB closeMatch fan-out affected 74,325 of 626,048 records across the
+    legacy and structured inventories. Across all causes, 95,766 of 602,165 structured
+    records had the needs_curation verdict. The two groups share 73,369 records. These
+    counts do not measure all promotions under #63 or #124.'
   accessed_at: '2026-11-15T04:17:00Z'
   support: supports
   snapshot_sha256: 6830fd6888980cb792ae1ddddc33bc2e21b8e1c846e9fbe91cc82d93b2638701
@@ -1754,13 +1754,13 @@ assessments:
   topic: GTDB closeMatch synonym/xref promotion, polyphyly suffix mangling, and pooled
     broadMatch genome/note semantics
   outcome: concern
-  summary: 'Of 602,165 structured records, 95,766 had the needs_curation verdict across
-    all causes. The Stage 4 finding reports 74,325 records in the GTDB closeMatch
-    fan-out subset. Neither number measures every possible promotion under #63 or
-    #124. The reviewed seeder promoted GTDB mappings at lines 1314–1335, altered split
-    suffixes at 1332–1333, stated pooling at 1326–1327 and assigned the primary genome
-    count at 1439–1452. The suffix finding covered 15,704 rows and the pooling finding
-    covered 8,587 records.'
+  summary: 'GTDB closeMatch fan-out affected 74,325 of 626,048 records across the
+    legacy and structured inventories. Across all causes, 95,766 of 602,165 structured
+    records had the needs_curation verdict. The two groups share 73,369 records. These
+    counts do not measure all promotions under #63 or #124. The reviewed seeder promoted
+    GTDB mappings at lines 1314–1335, altered split suffixes at 1332–1333, stated
+    pooling at 1326–1327 and assigned the primary genome count at 1439–1452. The suffix
+    finding covered 15,704 rows and the pooling finding covered 8,587 records.'
   target_ids:
   - NCBITaxon:562
   - NCBITaxon:2940590
@@ -1782,8 +1782,15 @@ assessments:
   - name: gtdb_closematch_fan_out_records
     value: 74325
     unit: records
-    definition: Fan-out subset reported in the historical GTDB finding.
-    denominator: 602165
+    definition: Distinct records in either inventory with a closeMatch to a GTDB cluster
+      shared by multiple NCBI taxa, excluding pairs also linked by LPSN.
+    denominator: 626048
+  - name: gtdb_fan_out_with_structured_needs_curation_records
+    value: 73369
+    unit: records
+    definition: Fan-out records that also have a structured needs_curation verdict,
+      regardless of cause.
+    denominator: 74325
   - name: structured_pass_records
     value: 479251.0
     unit: records
@@ -2091,12 +2098,13 @@ findings:
   status: open
   certainty: confirmed
   title: The seeder promotes GTDB closeMatch mappings without establishing identity
-  description: 'Of 602,165 structured records, 95,766 had the needs_curation verdict
-    across all causes. The Stage 4 finding reports 74,325 records in the GTDB closeMatch
-    fan-out subset. Neither number measures every possible promotion under #63 or
-    #124. In build_document the identity branch can give a taxon an exact synonym
-    and a top-level cross-reference on a closeMatch alone. The examples include NCBITaxon:2940590,
-    NCBITaxon:206 and legacy-reviewed NCBITaxon:33952. See https://github.com/CultureBotAI/TaxonMech/blob/e287c7784ed6fe8b6ce85ad6ce26f24f4ebf502c/src/taxonmech/seed.py#L1314-L1335.'
+  description: 'GTDB closeMatch fan-out affected 74,325 of 626,048 records across
+    the legacy and structured inventories. Across all causes, 95,766 of 602,165 structured
+    records had the needs_curation verdict. The two groups share 73,369 records. These
+    counts do not measure all promotions under #63 or #124. In build_document the
+    identity branch can give a taxon an exact synonym and a top-level cross-reference
+    on a closeMatch alone. The examples include NCBITaxon:2940590, NCBITaxon:206 and
+    legacy-reviewed NCBITaxon:33952. See https://github.com/CultureBotAI/TaxonMech/blob/e287c7784ed6fe8b6ce85ad6ce26f24f4ebf502c/src/taxonmech/seed.py#L1314-L1335.'
   previous_occurrences:
   - repository: CultureBotAI/TaxonMech
     review_id: 20261021T163800Z-stage4-corpus-record-review

@@ -76,7 +76,7 @@ The census counted 626,048 paths, with 23,883 legacy records and 602,165 structu
 
 nomenclature: concern. Targets: NCBITaxon:562, NCBITaxon:2940590, NCBITaxon:3121604, NCBITaxon:206, NCBITaxon:33952.
 
-Of 602,165 structured records, 95,766 had the needs_curation verdict across all causes. The Stage 4 finding reports 74,325 records in the GTDB closeMatch fan-out subset. Neither number measures every possible promotion under #63 or #124. The reviewed seeder promoted GTDB mappings at lines 1314–1335, altered split suffixes at 1332–1333, stated pooling at 1326–1327 and assigned the primary genome count at 1439–1452. The suffix finding covered 15,704 rows and the pooling finding covered 8,587 records.
+GTDB closeMatch fan-out affected 74,325 of 626,048 records across the legacy and structured inventories. Across all causes, 95,766 of 602,165 structured records had the needs_curation verdict. The two groups share 73,369 records. These counts do not measure all promotions under #63 or #124. The reviewed seeder promoted GTDB mappings at lines 1314–1335, altered split suffixes at 1332–1333, stated pooling at 1326–1327 and assigned the primary genome count at 1439–1452. The suffix finding covered 15,704 rows and the pooling finding covered 8,587 records.
 
 ### Cycle 12 causal_graphs and UniProtKB GENE_OR_PROTEIN coverage (15 records, 141 protein nodes across 64 unique UniProtKB accessions, 518 edges across 129 PMIDs), STAGE2_STAGE3_EXEMPLAR_OVERLAYS test fixture host-TAXON expresses edge and curation_history alignment, and remaining corpus-wide prerequisites
 
@@ -106,7 +106,7 @@ Disposition: Resolved in Cycle 1 Stage 5 (PR #151) under #83 and verified intact
 
 major / open / confirmed; issue key: cycle3-stage4-gtdb-closematch-exact-promotion.
 
-Of 602,165 structured records, 95,766 had the needs_curation verdict across all causes. The Stage 4 finding reports 74,325 records in the GTDB closeMatch fan-out subset. Neither number measures every possible promotion under #63 or #124. In build_document the identity branch can give a taxon an exact synonym and a top-level cross-reference on a closeMatch alone. The examples include NCBITaxon:2940590, NCBITaxon:206 and legacy-reviewed NCBITaxon:33952. See https://github.com/CultureBotAI/TaxonMech/blob/e287c7784ed6fe8b6ce85ad6ce26f24f4ebf502c/src/taxonmech/seed.py#L1314-L1335.
+GTDB closeMatch fan-out affected 74,325 of 626,048 records across the legacy and structured inventories. Across all causes, 95,766 of 602,165 structured records had the needs_curation verdict. The two groups share 73,369 records. These counts do not measure all promotions under #63 or #124. In build_document the identity branch can give a taxon an exact synonym and a top-level cross-reference on a closeMatch alone. The examples include NCBITaxon:2940590, NCBITaxon:206 and legacy-reviewed NCBITaxon:33952. See https://github.com/CultureBotAI/TaxonMech/blob/e287c7784ed6fe8b6ce85ad6ce26f24f4ebf502c/src/taxonmech/seed.py#L1314-L1335.
 
 ### gtdb-polyphyly-suffix-synonym-mangling: GTDB polyphyly suffixes are mangled by underscore-to-space replacement into fake trinomials published as EXACT_SYNONYM
 
@@ -249,7 +249,7 @@ Execute remaining INFRA_TASKS.md tasks taxonmech-infra-0002 and taxonmech-infra-
 | corpus-review-inventories | docs/legacy-review-inventory.tsv; docs/structured-review-inventory/part-00.tsv..part-13.tsv; docs/structured-review-batches.tsv; docs/corpus-review-coverage.md; 23,883 rows in docs/legacy-review-inventory.tsv and 602,165 rows across docs/structured-review-inventory/part-00.tsv..part-13.tsv Group digest over 17 paths. For each evidence reference, take its literal paths, expand part-00.tsv through part-13.tsv inclusive and expand NCBITaxon_*.yaml against source.inputs. Sort unique paths by UTF-8 bytes. For each append the lowercase source.inputs SHA-256, two ASCII spaces, the repository-relative path and LF. Hash the concatenation with SHA-256, including the last LF and no header. | supports | The census counted 626,048 paths, with 23,883 legacy records and 602,165 structured records across 14 shards and 611 batches. There were zero gaps and zero overlaps. It checked inventory membership and shard metadata. A complete comparison of identifiers, labels, ranks, domains, parents and lineages with NCBI was not performed. The 602,165 structured verdicts comprise 479,251 pass, 27,118 pass_with_limitations, 95,766 needs_curation and 30 blocked. |
 | exemplar-target-records | data/taxa/bacteria/escherichia_coli.yaml; data/taxa/bacteria/escherichia_coli_k_12.yaml; data/taxa/bacteria/escherichia_coli_str_k_12_substr_mg1655.yaml; data/taxa/bacteria/bacillus_subtilis.yaml; data/taxa/bacteria/bacillus_subtilis_subsp_subtilis_str_168.yaml; data/taxa/bacteria/pseudomonas_aeruginosa.yaml; data/taxa/bacteria/pseudomonas_aeruginosa_pao1.yaml; data/taxa/bacteria/achromobacter_sp_jub104.yaml; data/taxa/bacteria/acidaminobacteraceae_bacterium.yaml; data/taxa/bacteria/acinetobacter_bohemicus.yaml; data/taxa/bacteria/acidicaldus_organivorans.yaml; data/taxa/bacteria/campylobacter_sputorum.yaml; data/taxa/bacteria/acetobacterium_woodii.yaml; data/taxa/archaea/methanocaldococcus_jannaschii.yaml; data/taxa/archaea/methanocaldococcus_jannaschii_dsm_2661.yaml; data/taxa/archaea/saccharolobus_solfataricus.yaml; data/taxa/eukaryota/saccharomyces_cerevisiae.yaml; data/taxa/eukaryota/cryptococcus_neoformans.yaml; data/taxa/eukaryota/cryptococcus_neoformans_h99.yaml; data/taxa/eukaryota/cryptococcus_deneoformans.yaml; data/taxa/eukaryota/cryptococcus_deneoformans_b_3501a.yaml; data/taxa/eukaryota/cryptococcus_deuterogattii.yaml; data/taxa/eukaryota/cryptococcus_deuterogattii_r265.yaml; data/taxa/eukaryota/acanthamoeba_castellanii.yaml; data/taxa/other/uncultured_organism.yaml; data/taxa/other/human_gut_metagenome.yaml; data/taxa/other/unidentified.yaml; Complete YAML content of 27 directly bound cross-domain, verdict-stratified, and causal-graph-enriched TaxonRecord files Group digest over 27 paths. For each evidence reference, take its literal paths, expand part-00.tsv through part-13.tsv inclusive and expand NCBITaxon_*.yaml against source.inputs. Sort unique paths by UTF-8 bytes. For each append the lowercase source.inputs SHA-256, two ASCII spaces, the repository-relative path and LF. Hash the concatenation with SHA-256, including the last LF and no header. | supports | Verified taxon identity, lineage, nomenclature, synonyms, xrefs, taxonomy_mappings, source_attestations, strains, causal_graphs, and curation_history across 27 exemplar records spanning Bacteria (13), Archaea (3), Eukaryota (8), and other (3). |
 | cycle12-causal-graph-and-uniprot-overlays | curation/causal_graphs/README.md; curation/causal_graphs/NCBITaxon_*.yaml; curation/uniprot_proteins.tsv; reviews/structured/20261111T082500Z-cycle12-stage2-causal-graphs-curation/review.yaml; reviews/structured/20261111T121500Z-cycle12-stage3-uniprot-protein-curation/review.yaml; 15 maintained curation/causal_graphs/NCBITaxon_*.yaml overlays, curation/uniprot_proteins.tsv (64 rows), and Cycle 12 Stages 2-3 structured review bundles Group digest over 19 paths. For each evidence reference, take its literal paths, expand part-00.tsv through part-13.tsv inclusive and expand NCBITaxon_*.yaml against source.inputs. Sort unique paths by UTF-8 bytes. For each append the lowercase source.inputs SHA-256, two ASCII spaces, the repository-relative path and LF. Hash the concatenation with SHA-256, including the last LF and no header. | supports | Verified 15 maintained causal-graph overlays seeded into 7 species and 8 strain TaxonRecord files (518 evidence-backed edges across 129 PMIDs; 141 GENE_OR_PROTEIN nodes grounded to 64 unique live-verified UniProtKB accessions, 62 SWISS_PROT and 2 TREMBL, in curation/uniprot_proteins.tsv). |
-| raw-source-inventories | curation/seed_scope.tsv; data/raw/MANIFEST.yaml; data/raw/ncbitaxon_taxa.tsv; data/raw/gtdb_mappings.tsv; data/raw/gtdb_species.tsv; data/raw/bacdive_strains.tsv; data/raw/lpsn_names.tsv; curation/seed_scope.tsv (626,048 rows) and data/raw/*.tsv Group digest over 7 paths. For each evidence reference, take its literal paths, expand part-00.tsv through part-13.tsv inclusive and expand NCBITaxon_*.yaml against source.inputs. Sort unique paths by UTF-8 bytes. For each append the lowercase source.inputs SHA-256, two ASCII spaces, the repository-relative path and LF. Hash the concatenation with SHA-256, including the last LF and no header. | supports | The tables supply source identifiers, labels and mappings for the exemplar review. Of 602,165 structured records, 95,766 had the needs_curation verdict across all causes. The Stage 4 finding reports 74,325 records in the GTDB closeMatch fan-out subset. Neither number measures every possible promotion under #63 or #124. |
+| raw-source-inventories | curation/seed_scope.tsv; data/raw/MANIFEST.yaml; data/raw/ncbitaxon_taxa.tsv; data/raw/gtdb_mappings.tsv; data/raw/gtdb_species.tsv; data/raw/bacdive_strains.tsv; data/raw/lpsn_names.tsv; curation/seed_scope.tsv (626,048 rows) and data/raw/*.tsv Group digest over 7 paths. For each evidence reference, take its literal paths, expand part-00.tsv through part-13.tsv inclusive and expand NCBITaxon_*.yaml against source.inputs. Sort unique paths by UTF-8 bytes. For each append the lowercase source.inputs SHA-256, two ASCII spaces, the repository-relative path and LF. Hash the concatenation with SHA-256, including the last LF and no header. | supports | The tables supply source identifiers, labels and mappings for the exemplar review. GTDB closeMatch fan-out affected 74,325 of 626,048 records across the legacy and structured inventories. Across all causes, 95,766 of 602,165 structured records had the needs_curation verdict. The two groups share 73,369 records. These counts do not measure all promotions under #63 or #124. |
 | schema-seeder-validator-code | src/taxonmech/schema/taxonmech.yaml; src/taxonmech/seed.py; src/taxonmech/extract.py; scripts/validate_strict.py; scripts/check_provenance.py; scripts/corpus_review_inventory.py; scripts/validate_history.py; docs/SCHEMA.md; docs/CURATION.md; curation/causal_graphs/README.md; docs/HARMONIZATION.md; docs/corpus-review-coverage.md; INFRA_TASKS.md; src/taxonmech/seed.py lines 62–77, 91, 341–501, 533–1090 and 1314–1505. scripts/validate_strict.py lines 42–100. scripts/corpus_review_inventory.py lines 481–578. See the linked seeder correction for precise anchors. Group digest over 13 paths. For each evidence reference, take its literal paths, expand part-00.tsv through part-13.tsv inclusive and expand NCBITaxon_*.yaml against source.inputs. Sort unique paths by UTF-8 bytes. For each append the lowercase source.inputs SHA-256, two ASCII spaces, the repository-relative path and LF. Hash the concatenation with SHA-256, including the last LF and no header. | supports | Inspection of schema, seeder, strict/UniProt/provenance validators, inventory checker, tests, and documentation confirms the 12 previously resolved review findings remain covered; Cycle 11 Stage 6 added strict uniprot_id ordering, uniform UniProtKB release pinning, CHEBI/GO grounding patterns, non-empty optional descriptions/snippets/notes, host-taxon TAXON node exclusivity, and within-graph GENE_OR_PROTEIN organism/strain homogeneity before Cycle 12 Stages 2-3 expanded the 15 maintained overlays to 518 evidence-backed edges and 141 protein nodes. |
 
 ## Limits And Additional Notes
@@ -1906,10 +1906,10 @@ evidence:
     SHA-256, two ASCII spaces, the repository-relative path and LF. Hash the concatenation
     with SHA-256, including the last LF and no header.
   summary: 'The tables supply source identifiers, labels and mappings for the exemplar
-    review. Of 602,165 structured records, 95,766 had the needs_curation verdict across
-    all causes. The Stage 4 finding reports 74,325 records in the GTDB closeMatch
-    fan-out subset. Neither number measures every possible promotion under #63 or
-    #124.'
+    review. GTDB closeMatch fan-out affected 74,325 of 626,048 records across the
+    legacy and structured inventories. Across all causes, 95,766 of 602,165 structured
+    records had the needs_curation verdict. The two groups share 73,369 records. These
+    counts do not measure all promotions under #63 or #124.'
   accessed_at: '2026-11-15T04:17:00Z'
   support: supports
   snapshot_sha256: 6830fd6888980cb792ae1ddddc33bc2e21b8e1c846e9fbe91cc82d93b2638701
@@ -2022,13 +2022,13 @@ assessments:
   topic: GTDB closeMatch synonym/xref promotion, polyphyly suffix mangling, and pooled
     broadMatch genome/note semantics
   outcome: concern
-  summary: 'Of 602,165 structured records, 95,766 had the needs_curation verdict across
-    all causes. The Stage 4 finding reports 74,325 records in the GTDB closeMatch
-    fan-out subset. Neither number measures every possible promotion under #63 or
-    #124. The reviewed seeder promoted GTDB mappings at lines 1314–1335, altered split
-    suffixes at 1332–1333, stated pooling at 1326–1327 and assigned the primary genome
-    count at 1439–1452. The suffix finding covered 15,704 rows and the pooling finding
-    covered 8,587 records.'
+  summary: 'GTDB closeMatch fan-out affected 74,325 of 626,048 records across the
+    legacy and structured inventories. Across all causes, 95,766 of 602,165 structured
+    records had the needs_curation verdict. The two groups share 73,369 records. These
+    counts do not measure all promotions under #63 or #124. The reviewed seeder promoted
+    GTDB mappings at lines 1314–1335, altered split suffixes at 1332–1333, stated
+    pooling at 1326–1327 and assigned the primary genome count at 1439–1452. The suffix
+    finding covered 15,704 rows and the pooling finding covered 8,587 records.'
   target_ids:
   - NCBITaxon:562
   - NCBITaxon:2940590
@@ -2050,8 +2050,15 @@ assessments:
   - name: gtdb_closematch_fan_out_records
     value: 74325
     unit: records
-    definition: Fan-out subset reported in the historical GTDB finding.
-    denominator: 602165
+    definition: Distinct records in either inventory with a closeMatch to a GTDB cluster
+      shared by multiple NCBI taxa, excluding pairs also linked by LPSN.
+    denominator: 626048
+  - name: gtdb_fan_out_with_structured_needs_curation_records
+    value: 73369
+    unit: records
+    definition: Fan-out records that also have a structured needs_curation verdict,
+      regardless of cause.
+    denominator: 74325
   - name: structured_pass_records
     value: 479251.0
     unit: records
@@ -2359,12 +2366,13 @@ findings:
   status: open
   certainty: confirmed
   title: The seeder promotes GTDB closeMatch mappings without establishing identity
-  description: 'Of 602,165 structured records, 95,766 had the needs_curation verdict
-    across all causes. The Stage 4 finding reports 74,325 records in the GTDB closeMatch
-    fan-out subset. Neither number measures every possible promotion under #63 or
-    #124. In build_document the identity branch can give a taxon an exact synonym
-    and a top-level cross-reference on a closeMatch alone. The examples include NCBITaxon:2940590,
-    NCBITaxon:206 and legacy-reviewed NCBITaxon:33952. See https://github.com/CultureBotAI/TaxonMech/blob/e287c7784ed6fe8b6ce85ad6ce26f24f4ebf502c/src/taxonmech/seed.py#L1314-L1335.'
+  description: 'GTDB closeMatch fan-out affected 74,325 of 626,048 records across
+    the legacy and structured inventories. Across all causes, 95,766 of 602,165 structured
+    records had the needs_curation verdict. The two groups share 73,369 records. These
+    counts do not measure all promotions under #63 or #124. In build_document the
+    identity branch can give a taxon an exact synonym and a top-level cross-reference
+    on a closeMatch alone. The examples include NCBITaxon:2940590, NCBITaxon:206 and
+    legacy-reviewed NCBITaxon:33952. See https://github.com/CultureBotAI/TaxonMech/blob/e287c7784ed6fe8b6ce85ad6ce26f24f4ebf502c/src/taxonmech/seed.py#L1314-L1335.'
   previous_occurrences:
   - repository: CultureBotAI/TaxonMech
     review_id: 20261021T163800Z-stage4-corpus-record-review
